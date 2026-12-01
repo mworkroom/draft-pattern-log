@@ -1,6 +1,6 @@
 import {
   AI_USAGE, APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, ENGLISH_QUALITY, GENRE_MISMATCH_SUBTYPES, LANGUAGES, REWORK_KEYS, REVISION_KEYS, REVISION_LEVELS,
-  STRUCTURE_KEYS, TIERS, TIME_OPTIONS, TYPE_KEYS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES,
+  STRUCTURE_KEYS, TIERS, TIME_OPTIONS, TYPE_KEYS, TYPE_LABELS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES, NARRATIVE_LABELS,
   type BackupV1, type Mbti, type ReviewRecordV1,
 } from './model'
 
@@ -151,6 +151,7 @@ export function exportCsv(records: ReviewRecordV1[]): string {
     'school_tier', 'word_limit', 'draft_length', 'ai_usage',
     ...STRUCTURE_KEYS, 'structure_total', ...REWORK_KEYS, 'rework_total',
     ...TYPE_KEYS, ...GENRE_MISMATCH_SUBTYPES, ...NARRATIVE_SUBTYPES, 'unclassified_note', ...REVISION_KEYS, 'time_spent', 'surface_english_quality', 'notes',
+    'type4_label', 'type4_subtype_labels',
   ]
   const rows = records.map(record => [
     record.id, record.reviewDate, record.createdAt, record.updatedAt, record.studentName, record.revisionRound, record.mbti,
@@ -165,6 +166,8 @@ export function exportCsv(records: ReviewRecordV1[]): string {
     ...NARRATIVE_SUBTYPES.map(key => record.narrativeSubtypes.includes(key) ? 1 : 0),
     record.unclassifiedNote, ...REVISION_KEYS.map(key => record[key]),
     record.timeSpent, record.surfaceEnglishQuality, record.notes,
+    record.problemTypes.includes('type4') ? TYPE_LABELS.type4 : '',
+    record.narrativeSubtypes.map(key => NARRATIVE_LABELS[key]).join(' | '),
   ])
   return '\uFEFF' + [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
 }

@@ -20,7 +20,8 @@ export const REWORK_KEYS = [
 
 export const TYPE_KEYS = ['type1', 'type2', 'type3', 'type4', 'type5', 'type6', 'type7', 'type8', 'unclassified'] as const
 export const GENRE_MISMATCH_SUBTYPES = ['researchProposal', 'promptResponse'] as const
-export const NARRATIVE_SUBTYPES = ['delayedPointNarrative', 'questionDrivenNarrative'] as const
+// Keep questionDrivenNarrative as the saved key for Question-Driven Argument.
+export const NARRATIVE_SUBTYPES = ['delayedPointNarrative', 'questionDrivenNarrative', 'claimDrivenArgument'] as const
 export const REVISION_KEYS = ['revision_experience_closing', 'revision_academic_plan', 'revision_conclusion'] as const
 export const REVISION_LEVELS = ['none', 'refine', 'rebuild'] as const
 export const REVISION_ROUNDS = [1, 2, 3] as const
@@ -135,11 +136,14 @@ export const REWORK_LABELS: Record<ReworkKey, string> = {
   reconstructSentences: 'Reconstruct Sentences',
 }
 
+const TYPE_4_NAME = 'Narrative / Argument-led Structure'
+export const NARRATIVE_SUBTYPE_LABEL = `${TYPE_4_NAME} subtype`
+
 export const TYPE_LABELS: Record<TypeKey, string> = {
   type1: 'Type 1 — Length + Structure',
   type2: 'Type 2 — Structure',
   type3: 'Type 3 — Experience / Plan',
-  type4: 'Type 4 — Narrative / Indirect',
+  type4: `Type 4 — ${TYPE_4_NAME}`,
   type5: 'Type 5 — Career-summary / CV-style',
   type6: 'Type 6 — Genre Mismatch',
   type7: 'Type 7 · Weak English Writing',
@@ -151,9 +155,9 @@ export const TYPE_HELP: Record<TypeKey, string> = {
   type1: '분량 초과와 구조 문제가 함께 발생',
   type2: '분량보다 단락 역할, 배치가 주요 문제',
   type3: '과거 경험과 학업 계획의 분량 불균형',
-  type4: '핵심 내용을 직접 전달하기보다 서사적 전개나 간접적인 연결에 의존하여 단락의 역할과 논리적 흐름이 불명확해짐',
+  type4: '지원 동기, 경험, 학업 계획을 각각의 기능에 따라 구성하지 않고 하나의 서사, 질문 또는 주장을 중심으로 전체 내용을 전개함',
   type5: '경력 전체를 CV처럼 요약해 구체적 사례와 학업 동기가 드러나지 않음',
-  type6: '연구계획서 또는 문항별 답변지 형식으로 작성됨',
+  type6: 'SOP가 아닌 다른 종류의 문서에서 사용하는 구성 방식과 서술 목적을 따름',
   type7: '직접 영작하거나 AI/번역 결과를 수정하여 문법, 표현, 의미 전달이 크게 저하된 경우',
   type8: '구체적인 행동, 관찰, 사례 없이 깨달음과 지원 동기만 반복',
   unclassified: '기존 Type으로 충분히 설명되지 않는 문제',
@@ -166,17 +170,19 @@ export const GENRE_MISMATCH_LABELS: Record<GenreMismatchSubtype, string> = {
 
 export const NARRATIVE_LABELS: Record<NarrativeSubtype, string> = {
   delayedPointNarrative: 'Delayed-Point Narrative',
-  questionDrivenNarrative: 'Question-Driven Narrative',
+  questionDrivenNarrative: 'Question-Driven Argument',
+  claimDrivenArgument: 'Claim-Driven Argument',
 }
 
 export const NARRATIVE_HELP: Record<NarrativeSubtype, string> = {
   delayedPointNarrative: '경험이나 상황을 먼저 서술하고 핵심 의미를 단락 후반이나 다음 단락에서 뒤늦게 설명함',
-  questionDrivenNarrative: '경험에서 배운 점이나 발전시킨 역량보다 새로운 질문의 생성과 확장을 반복적으로 강조하고, 질문을 단락 간 연결 장치로 사용함',
+  questionDrivenNarrative: '하나의 학문적 질문을 중심으로 경험을 배치하고, 질문의 형성과 발전을 통해 지원 동기와 학업 계획을 설명함',
+  claimDrivenArgument: '특정 주장이나 판단을 먼저 제시하고, 과거 경험과 학업 계획을 해당 주장을 입증하는 근거로 배치함',
 }
 
 export const GENRE_MISMATCH_HELP: Record<GenreMismatchSubtype, string> = {
-  researchProposal: '연구 질문, 방법론, 이론 또는 연구 설계가 중심이 되어 동기, 경험, 지원 과정과의 연결이 밀려남',
-  promptResponse: '지원 안내 문항을 순서대로 답해 소제목과 내용이 반복되고 하나의 SOP 서사로 이어지지 않음',
+  researchProposal: '연구 질문, 방법론, 이론 또는 연구 설계가 중심이 되어 지원자의 경험과 학업 목표에 대한 설명이 부족함',
+  promptResponse: '지원 안내 문항을 순서대로 답하는 형식으로 작성하여 각 답변이 하나의 SOP로 연결되지 않음',
 }
 
 export const REVISION_LABELS: Record<RevisionKey, string> = {

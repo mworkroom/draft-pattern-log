@@ -13,7 +13,7 @@ import {
 } from './analytics'
 import {
   APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, LANGUAGES, REWORK_KEYS, REWORK_LABELS, REVISION_LABELS, REVISION_LEVELS, REVISION_ROUNDS, STRUCTURE_KEYS, STRUCTURE_LABELS, TIERS,
-  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, TYPE_KEYS, TYPE_LABELS, MBTI_OPTIONS, type ReviewRecordV1,
+  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_SUBTYPE_LABEL, TYPE_KEYS, TYPE_LABELS, MBTI_OPTIONS, type ReviewRecordV1,
 } from './model'
 
 type Tab = 'structure' | 'patterns' | 'comparison'
@@ -30,10 +30,10 @@ interface Props {
   onDelete: (record: ReviewRecordV1) => void
 }
 
-function SelectFilter({ label, value, options, onChange, allLabel = 'All' }: {
-  label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; allLabel?: string
+function SelectFilter({ label, value, options, onChange, allLabel = 'All', wide = false }: {
+  label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; allLabel?: string; wide?: boolean
 }) {
-  return <label className="filter-select"><span>{label}</span><select aria-label={label} title={options.find(option => option.value === value)?.label ?? allLabel} value={value} onChange={event => onChange(event.target.value)}>
+  return <label className={wide ? 'filter-select wide-filter' : 'filter-select'}><span>{label}</span><select aria-label={label} title={options.find(option => option.value === value)?.label ?? allLabel} value={value} onChange={event => onChange(event.target.value)}>
     <option value="">{allLabel}</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select></label>
 }
@@ -94,8 +94,8 @@ showFilters ? <div className="filters-panel">
           <SelectFilter label="School Tier" value={filters.tier} onChange={value => updateFilter('tier', value)} options={[...TIERS.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]} />
           <SelectFilter label="Revision Round" value={filters.revisionRound} onChange={value => updateFilter('revisionRound', value)} options={REVISION_ROUNDS.map(value => ({ value: String(value), label: String(value) }))} />
           <SelectFilter label="MBTI" value={filters.mbti} onChange={value => updateFilter('mbti', value)} options={[...MBTI_OPTIONS.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]} />
-          <SelectFilter label="Narrative / Indirect subtype" value={filters.narrativeSubtype} onChange={value => updateFilter('narrativeSubtype', value)} options={[...NARRATIVE_SUBTYPES.map(value => ({ value, label: NARRATIVE_LABELS[value] })), { value: '__missing', label: 'Not specified (Type 4)' }]} />
-          <SelectFilter label="Problem Type" value={filters.type} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))} />
+          <SelectFilter label={NARRATIVE_SUBTYPE_LABEL} value={filters.narrativeSubtype} onChange={value => updateFilter('narrativeSubtype', value)} options={[...NARRATIVE_SUBTYPES.map(value => ({ value, label: NARRATIVE_LABELS[value] })), { value: '__missing', label: 'Not specified (Type 4)' }]} />
+          <SelectFilter label="Problem Type" value={filters.type} wide={filters.type === 'type4'} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))} />
         </div>
       </div> : null
   )
@@ -116,7 +116,7 @@ showFilters ? <div className="filters-panel">
         {topIssues.length ? <div className="issue-strip"><div><strong>Frequent Rework</strong><small>Most common rework in selected reviews</small></div><div className="issue-tags">{topIssues.map(issue => <span key={issue.key}>{REWORK_LABELS[issue.key]} <b>{issue.count}</b></span>)}</div></div> : null}
         <ReviewTable records={filtered} title="Recent Reviews" overview selectedId={selectedId} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} toolbar={<>
           <div className="recent-compact-filter"><SelectFilter label="Application Type" value={filters.level} onChange={value => updateFilter('level', value)} options={applicationTypeOptions}/></div>
-          <SelectFilter label="Problem Type" allLabel="All types" value={filters.type} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))}/>
+          <SelectFilter label="Problem Type" allLabel="All types" value={filters.type} wide={filters.type === 'type4'} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))}/>
           <div className="recent-compact-filter"><SelectFilter label="MBTI" allLabel="All groups" value={filters.mbti} onChange={value => updateFilter('mbti', value)} options={[...MBTI_OPTIONS.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]}/></div>
         </>}/>
       </section>

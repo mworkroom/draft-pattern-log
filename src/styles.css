@@ -419,6 +419,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .record-table-section .recent-toolbar, .record-table-section .matching-toolbar { flex-shrink: 0; }
 .record-table-section .recent-toolbar { gap: 8px 12px; }
 .record-table-section .recent-toolbar > .filter-select { flex: 2 1 250px; }
+.record-table-section .recent-toolbar > .wide-filter { flex-basis: 340px; }
 .record-table-section .table-search { margin-left: auto; }
 .record-table-section .recent-filter-note { flex-shrink: 0; margin: 7px 0; }
 .record-table-scroll { flex: 1; min-height: 150px; overflow: auto; }
@@ -463,6 +464,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .matching-toolbar { display: flex; }
 .statistics-view .analysis-head { margin: 0 0 12px; }
 .statistics-view .analysis-head > p { font-size: 14px; color: #60718e; margin: 0; }
+@media (min-width: 651px) {
+  .filter-grid > .wide-filter, .explorer-controls > .wide-filter { grid-column: span 2; }
+}
 @media (min-width: 1800px) {
   .explorer-charts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .explorer-charts-grid .mbti-distribution { grid-column: auto; }

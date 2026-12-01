@@ -177,7 +177,7 @@ test('Type 5 shares the existing card flow and appears in filtered distribution 
   const form = page.getByRole('region', { name: 'Review editor' })
   await expect(form.locator('.type-choice strong')).toHaveText([
     'Type 1 — Length + Structure', 'Type 2 — Structure', 'Type 3 — Experience / Plan',
-    'Type 4 — Narrative / Indirect', 'Type 5 — Career-summary / CV-style', 'Type 6 — Genre Mismatch',
+    'Type 4 — Narrative / Argument-led Structure', 'Type 5 — Career-summary / CV-style', 'Type 6 — Genre Mismatch',
     'Type 7 · Weak English Writing', 'Type 8 — Abstract / No Concrete Evidence', 'Unclassified / New Pattern',
   ])
   const careerType = form.locator('.type-choice').filter({ hasText: 'Type 5 — Career-summary / CV-style' })
@@ -212,10 +212,15 @@ test('Type 6 requires a selected genre, coexists with Type 2, and restores both 
   await form.locator('.type-choice').filter({ hasText: 'Type 2 — Structure' }).click()
   const type6 = form.locator('.type-choice').filter({ hasText: 'Type 6 — Genre Mismatch' })
   await type6.click()
+  await expect(type6.locator('small')).toHaveText('SOP가 아닌 다른 종류의 문서에서 사용하는 구성 방식과 서술 목적을 따름')
   await page.getByRole('button', { name: 'Save Review' }).click()
   await expect(page.getByRole('alert')).toContainText('Type 6')
   const subtypes = form.getByRole('group', { name: 'Type 6 subtypes' })
   await expect(subtypes.locator('.type-choice strong')).toHaveText(['Research Proposal Style', 'Prompt-Response / Q&A Style'])
+  await expect(subtypes.locator('.type-choice small')).toHaveText([
+    '연구 질문, 방법론, 이론 또는 연구 설계가 중심이 되어 지원자의 경험과 학업 목표에 대한 설명이 부족함',
+    '지원 안내 문항을 순서대로 답하는 형식으로 작성하여 각 답변이 하나의 SOP로 연결되지 않음',
+  ])
   await subtypes.locator('.type-choice').filter({ hasText: 'Research Proposal Style' }).click()
   await subtypes.locator('.type-choice').filter({ hasText: 'Prompt-Response / Q&A Style' }).click()
   await expect(subtypes.locator('input:checked')).toHaveCount(2)

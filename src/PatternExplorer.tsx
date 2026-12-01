@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { EMPTY_FILTERS, explorePatterns, filterReviews, mbtiDistribution } from './analytics'
-import { NARRATIVE_SUBTYPES, NARRATIVE_LABELS, MBTI_OPTIONS, REWORK_LABELS, STRUCTURE_LABELS, TYPE_KEYS, TYPE_LABELS, type Mbti, type ReviewRecordV1, type TypeKey } from './model'
+import { NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_SUBTYPE_LABEL, MBTI_OPTIONS, REWORK_LABELS, STRUCTURE_LABELS, TYPE_KEYS, TYPE_LABELS, type Mbti, type ReviewRecordV1, type TypeKey } from './model'
 import { FrequencyBars, MbtiBars, RevisionBars, NarrativeSubtypeBars } from './PatternCharts'
 import ReviewTable from './ReviewTable'
 
@@ -26,10 +26,10 @@ export default function PatternExplorer({ records, selectedId, onSelect, onGoToI
       <label className="filter-select"><span>MBTI</span><select aria-label="Explorer MBTI" value={selection.mbti} onChange={event => setSelection(current => ({ ...current, mbti: event.target.value as Mbti }))}>
         <option value="">All groups</option>{MBTI_OPTIONS.map(value => <option key={value} value={value}>{value}</option>)}
       </select></label>
-      <label className="filter-select"><span>Problem Type</span><select aria-label="Explorer Problem Type" value={selection.type} onChange={event => setSelection(current => ({ ...current, type: event.target.value as TypeKey | '' }))}>
+      <label className={selection.type === 'type4' ? 'filter-select wide-filter' : 'filter-select'}><span>Problem Type</span><select aria-label="Explorer Problem Type" value={selection.type} onChange={event => setSelection(current => ({ ...current, type: event.target.value as TypeKey | '' }))}>
         <option value="">All types</option>{TYPE_KEYS.map(value => <option key={value} value={value}>{TYPE_LABELS[value]}</option>)}
       </select></label>
-      <label className="filter-select"><span>Narrative / Indirect subtype</span><select aria-label="Explorer Narrative / Indirect subtype" value={selection.narrativeSubtype} onChange={event => setSelection(current => ({ ...current, narrativeSubtype: event.target.value }))}>
+      <label className="filter-select"><span>{NARRATIVE_SUBTYPE_LABEL}</span><select aria-label={'Explorer ' + NARRATIVE_SUBTYPE_LABEL} value={selection.narrativeSubtype} onChange={event => setSelection(current => ({ ...current, narrativeSubtype: event.target.value }))}>
         <option value="">All subtypes</option>{NARRATIVE_SUBTYPES.map(value => <option key={value} value={value}>{NARRATIVE_LABELS[value]}</option>)}<option value="__missing">Not specified (Type 4)</option>
       </select></label>
       <button className="text-button" type="button" onClick={() => setSelection({ mbti: '', type: '', narrativeSubtype: '' })}>Clear</button>

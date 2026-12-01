@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { CircleHelp, RotateCcw } from 'lucide-react'
 import {
   AI_USAGE, APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, ENGLISH_QUALITY, FIELD_OPTIONS, GENRE_MISMATCH_HELP, GENRE_MISMATCH_LABELS, GENRE_MISMATCH_SUBTYPES, LANGUAGES, REWORK_KEYS, REWORK_LABELS,
-  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_HELP, REVISION_HELP, REVISION_KEYS, REVISION_LABELS, REVISION_LEVELS, REVISION_ROUNDS, MBTI_OPTIONS,
+  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_HELP, NARRATIVE_SUBTYPE_LABEL, REVISION_HELP, REVISION_KEYS, REVISION_LABELS, REVISION_LEVELS, REVISION_ROUNDS, MBTI_OPTIONS,
   STRUCTURE_KEYS, STRUCTURE_LABELS, TIERS, TIME_OPTIONS, TYPE_HELP, TYPE_KEYS, TYPE_LABELS,
   structureTotal, type NarrativeSubtype, type GenreMismatchSubtype, type ReviewDraft, type ReviewRecordV1, type ReworkKey, type StructureKey, type TypeKey,
 } from './model'
@@ -125,7 +125,7 @@ export default function ReviewForm({ draft, onChange, onSave, onCancelEdit, edit
         <span><strong>{TYPE_LABELS[key]}</strong><small>{TYPE_HELP[key]}</small></span>
       </label>)}</div>
       {draft.problemTypes.includes('type4') ? <div className="genre-subtypes" role="group" aria-label="Type 4 subtypes">
-        <h4>Narrative / Indirect subtype <span className="required">*</span></h4>
+        <h4>{NARRATIVE_SUBTYPE_LABEL} <span className="required">*</span></h4>
         {(viewing || editing) && !draft.narrativeSubtypes.length ? <p className="section-hint">Not specified. Select a subtype before saving this review.</p> : null}
         <div className="type-grid">{NARRATIVE_SUBTYPES.map(key => <label key={key} className={'type-choice ' + (draft.narrativeSubtypes.includes(key) ? 'checked' : '')} title={NARRATIVE_HELP[key]}>
           <input type="checkbox" checked={draft.narrativeSubtypes.includes(key)} onChange={() => toggleNarrativeSubtype(key)} />

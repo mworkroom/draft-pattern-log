@@ -1,5 +1,5 @@
 import { mbtiDistribution, narrativeSubtypeCounts, type explorePatterns } from './analytics'
-import { REVISION_LABELS, type ReviewRecordV1 } from './model'
+import { NARRATIVE_SUBTYPE_LABEL, REVISION_LABELS, type ReviewRecordV1 } from './model'
 
 export function FrequencyBars({ items, total, showPercent }: {
   items: { key: string; label: string; count: number; percent: number }[]
@@ -37,8 +37,9 @@ export function MbtiBars({ stats }: { stats: ReturnType<typeof mbtiDistribution>
 
 export function NarrativeSubtypeBars({ records, showPercent = true }: { records: ReviewRecordV1[]; showPercent?: boolean }) {
   const stats = narrativeSubtypeCounts(records)
-  return <section className="analysis-card" aria-label="Narrative / Indirect subtypes">
-    <div className="card-head"><h4>Narrative / Indirect subtypes</h4><span>{stats.total} Type 4 reviews</span></div>
+  const heading = NARRATIVE_SUBTYPE_LABEL + 's'
+  return <section className="analysis-card" aria-label={heading}>
+    <div className="card-head"><h4>{heading}</h4><span>{stats.total} Type 4 reviews</span></div>
     {stats.total ? <FrequencyBars items={stats.items} total={stats.total} showPercent={showPercent} /> : <p className="table-footnote">No Type 4 reviews in current filters.</p>}
     <p className="table-footnote">Multiple subtypes per Type 4 review. Unspecified includes older records.</p>
   </section>

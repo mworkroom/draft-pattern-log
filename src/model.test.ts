@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, blankDraft, FIELD_OPTIONS, GENRE_MISMATCH_SUBTYPES, REWORK_KEYS, REWORK_LABELS, REVISION_KEYS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES, TYPE_HELP, TYPE_KEYS, TYPE_LABELS, recordToDraft, toRecord, validateDraft } from './model'
+import { CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, blankDraft, FIELD_OPTIONS, GENRE_MISMATCH_SUBTYPES, REWORK_KEYS, REWORK_LABELS, REVISION_KEYS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES, TYPE_HELP, TYPE_KEYS, TYPE_LABELS, recordToDraft, toRecord, validateDraft, type ReviewRecordV1 } from './model'
 import { EMPTY_FILTERS, filterReviews, medianTime, reworkCounts, reworkMedian, revisionFocusCounts, revisionRebuildPercent, scoreMedian, typeCounts, mbtiDistribution, narrativeSubtypeCounts } from './analytics'
 import { backupJson, exportCsv, parseBackup } from './storage'
 
@@ -365,8 +365,8 @@ describe('analytics and backup', () => {
 
 describe('revision rounds and stable Type 4 identity', () => {
   it('preserves Type 4 and normalizes only missing rounds to numeric 1', () => {
-    expect(TYPE_LABELS.type4).toBe('Type 4 — Narrative / Indirect')
-    expect(TYPE_HELP.type4).toBe('핵심 내용을 직접 전달하기보다 서사적 전개나 간접적인 연결에 의존하여 단락의 역할과 논리적 흐름이 불명확해짐')
+    expect(TYPE_LABELS.type4).toBe('Type 4 — Narrative / Argument-led Structure')
+    expect(TYPE_HELP.type4).toBe('지원 동기, 경험, 학업 계획을 각각의 기능에 따라 구성하지 않고 하나의 서사, 질문 또는 주장을 중심으로 전체 내용을 전개함')
     expect(blankDraft().revisionRound).toBe(1)
     const draft = completeDraft()
     draft.problemTypes = ['type4']
@@ -500,13 +500,13 @@ describe('optional MBTI classification', () => {
 })
 
 
-describe('Type 4 narrative subtypes', () => {
-  it('requires one or both subtypes and keeps Type 6 selections independent', () => {
-    expect(NARRATIVE_SUBTYPES).toEqual(['delayedPointNarrative', 'questionDrivenNarrative'])
+describe('Type 4 narrative and argument-led subtypes', () => {
+  it('requires at least one subtype and keeps Type 6 selections independent', () => {
+    expect(NARRATIVE_SUBTYPES).toEqual(['delayedPointNarrative', 'questionDrivenNarrative', 'claimDrivenArgument'])
     const draft = completeDraft()
     draft.problemTypes = ['type4']
     expect(validateDraft(draft)).toMatch(/Type 4/)
-    for (const selected of [['delayedPointNarrative'], ['questionDrivenNarrative'], [...NARRATIVE_SUBTYPES]] as (typeof draft.narrativeSubtypes)[]) {
+    for (const selected of [...NARRATIVE_SUBTYPES.map(key => [key]), [...NARRATIVE_SUBTYPES]]) {
       draft.narrativeSubtypes = selected
       expect(validateDraft(draft)).toBeNull()
       expect(recordToDraft(toRecord(draft)).narrativeSubtypes).toEqual(selected)
@@ -522,41 +522,54 @@ describe('Type 4 narrative subtypes', () => {
     expect(toRecord(draft).genreMismatchSubtypes).toEqual(saved.genreMismatchSubtypes)
   })
 
-  it('keeps historical Type 4 records unclassified, validates arrays, and exports both flags', () => {
+  it('restores older Type 4 selections and exports each flag and display label', () => {
     const draft = completeDraft()
     draft.problemTypes = ['type4']
     const current = toRecord({ ...draft, narrativeSubtypes: [...NARRATIVE_SUBTYPES] })
-    const { narrativeSubtypes: _missing, ...legacy } = { ...current, id: 'legacy' }
-    const envelope = { schemaVersion: 1, exportedAt: new Date().toISOString(), records: [legacy, current] }
+    const { narrativeSubtypes: _missing, ...unspecified } = { ...current, id: 'unspecified' }
+    const legacyQuestion = { ...current, id: 'legacy-question', narrativeSubtypes: ['questionDrivenNarrative'] }
+    const envelope = { schemaVersion: 1, exportedAt: new Date().toISOString(), records: [unspecified, legacyQuestion, current] }
     const restored = parseBackup(envelope).records
     expect(restored[0]).toMatchObject({ problemTypes: ['type4'], narrativeSubtypes: [] })
     expect(recordToDraft(restored[0]).narrativeSubtypes).toEqual([])
-    expect(restored[1]).toEqual(current)
+    expect(restored[1]).toEqual(legacyQuestion)
+    expect(recordToDraft(restored[1]).narrativeSubtypes).toEqual(['questionDrivenNarrative'])
+    expect(restored[2]).toEqual(current)
     expect(parseBackup(JSON.parse(backupJson(restored))).records).toEqual(restored)
     for (const narrativeSubtypes of [null, 'delayedPointNarrative', ['unknown'], ['delayedPointNarrative', 'delayedPointNarrative']]) {
       expect(() => parseBackup({ ...envelope, records: [{ ...current, narrativeSubtypes }] })).toThrow()
     }
     expect(() => parseBackup({ ...envelope, records: [{ ...current, problemTypes: ['type3'] }] })).toThrow()
-    const [headers, legacyRow, row] = exportCsv(restored).slice(1).split('\r\n').map(line => line.split(','))
-    for (const key of NARRATIVE_SUBTYPES) {
-      const index = headers.indexOf('"' + key + '"')
-      expect([legacyRow[index], row[index]]).toEqual(['"0"', '"1"'])
-    }
+    const [headers, unspecifiedRow, legacyRow, currentRow] = exportCsv(restored).slice(1).split('\r\n').map(line => line.split(','))
+    const column = (key: string) => [unspecifiedRow, legacyRow, currentRow].map(row => row[headers.indexOf('"' + key + '"')])
+    expect(column('delayedPointNarrative')).toEqual(['"0"', '"0"', '"1"'])
+    expect(column('questionDrivenNarrative')).toEqual(['"0"', '"1"', '"1"'])
+    expect(column('claimDrivenArgument')).toEqual(['"0"', '"0"', '"1"'])
+    expect(column('type4_label')).toEqual(Array(3).fill('"Type 4 — Narrative / Argument-led Structure"'))
+    expect(column('type4_subtype_labels')).toEqual([
+      '""', '"Question-Driven Argument"', '"Delayed-Point Narrative | Question-Driven Argument | Claim-Driven Argument"',
+    ])
   })
 
-  it('filters each subtype, both selections, and unspecified Type 4 records accurately', () => {
+  it('filters and counts each subtype and totals each Type 4 review once', () => {
     const base = toRecord(completeDraft())
-    const records = [
-      { ...base, id: 'both', problemTypes: ['type4'] as const, narrativeSubtypes: [...NARRATIVE_SUBTYPES] },
-      { ...base, id: 'delayed', problemTypes: ['type4'] as const, narrativeSubtypes: ['delayedPointNarrative'] as const },
-      { ...base, id: 'legacy', problemTypes: ['type4'] as const }, base,
-    ].map(record => ({ ...record, problemTypes: [...record.problemTypes], narrativeSubtypes: [...record.narrativeSubtypes] }))
+    const records: ReviewRecordV1[] = [
+      { ...base, id: 'all', problemTypes: ['type4'], narrativeSubtypes: [...NARRATIVE_SUBTYPES] },
+      { ...base, id: 'delayed', problemTypes: ['type4'], narrativeSubtypes: ['delayedPointNarrative'] },
+      { ...base, id: 'legacy', problemTypes: ['type4'] },
+      { ...base, id: 'genre', problemTypes: ['type6'], genreMismatchSubtypes: ['researchProposal'] },
+    ]
     expect(filterReviews(records, { ...EMPTY_FILTERS, narrativeSubtype: 'delayedPointNarrative' })).toEqual(records.slice(0, 2))
     expect(filterReviews(records, { ...EMPTY_FILTERS, narrativeSubtype: 'questionDrivenNarrative', type: 'type4' })).toEqual([records[0]])
+    expect(filterReviews(records, { ...EMPTY_FILTERS, narrativeSubtype: 'claimDrivenArgument' })).toEqual([records[0]])
     expect(filterReviews(records, { ...EMPTY_FILTERS, narrativeSubtype: '__missing' })).toEqual([records[2]])
+    expect(typeCounts(records).filter(item => item.key === 'type4' || item.key === 'type6')).toEqual([
+      { key: 'type4', count: 3 }, { key: 'type6', count: 1 },
+    ])
     expect(narrativeSubtypeCounts(records)).toMatchObject({ total: 3, items: [
       { key: 'delayedPointNarrative', count: 2, percent: 67 },
-      { key: 'questionDrivenNarrative', count: 1, percent: 33 },
+      { key: 'questionDrivenNarrative', label: 'Question-Driven Argument', count: 1, percent: 33 },
+      { key: 'claimDrivenArgument', label: 'Claim-Driven Argument', count: 1, percent: 33 },
       { key: '__missing', count: 1, percent: 33 },
     ] })
     expect(narrativeSubtypeCounts([]).items.every(item => item.count === 0 && item.percent === 0)).toBe(true)
