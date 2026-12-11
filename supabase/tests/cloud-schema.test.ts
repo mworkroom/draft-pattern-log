@@ -23,6 +23,22 @@ it('enforces snapshot ownership, immutable history, CAS and idempotent retries i
     const first = '10000000-0000-0000-0000-000000000001'
     const second = '10000000-0000-0000-0000-000000000002'
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';`)
+    const account = '00000000-0000-0000-0000-000000000001'
+    const cat = { id: 'qa-category', name: 'QA category', part: 'problems' }
+    const template = { id: 'qa-template', title: 'QA title', content: 'Fictional example', category: cat.id }
+    const create = (table: string, value: {id: string}) => ({ table, id:value.id, before:null, after:value })
+    const apply = (edits: unknown[]) => db.query('select public.sop_apply_changes($1,$2)',[account,JSON.stringify(edits)])
+    const edits = [create('sop_categories',cat),create('sop_templates',template)]
+    await apply(edits)
+    await apply(edits)
+    await expect(apply([create('sop_reviews',{id:'should-roll-back'}),{...edits[1],before:null,after:{...template,title:'outdated writer'}}])).rejects.toThrow('SOP_CONFLICT')
+    expect((await db.query('select id from public.sop_reviews')).rows).toHaveLength(0)
+    const version = {id:'qa-version',templateId:template.id,snapshot:template}
+    await apply([create('sop_versions',version),{...edits[1],before:template,after:{...template,content:'Revised example'}}])
+    const exported = await db.query<{lib:{versions:unknown[];templates:unknown[]}}>('select public.sop_export_library($1) lib',[account])
+    expect(exported.rows[0].lib.versions).toEqual([version])
+    expect(exported.rows[0].lib.templates).toHaveLength(1)
+    await expect(apply([{...edits[0],before:cat,after:null}])).rejects.toThrow(/foreign key/)
     const saved = await db.query('select * from public.draft_pattern_save_backup($1, null, $2)', [payload, first])
     expect(saved.rows).toHaveLength(1)
     const retry = await db.query('select * from public.draft_pattern_save_backup($1, null, $2)', [payload, first])
@@ -35,6 +51,11 @@ it('enforces snapshot ownership, immutable history, CAS and idempotent retries i
     await expect(db.exec(`update public.draft_pattern_backup_heads set snapshot_id = '${second}'`)).rejects.toThrow('permission denied')
     await expect(db.query('insert into public.draft_pattern_backup_snapshots(id, owner_id, backup) values($1,$2,$3)', [second, '00000000-0000-0000-0000-000000000001', payload])).rejects.toThrow('permission denied')
     await db.exec(`set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';`)
+    for (const table of ['sop_reviews','sop_templates','sop_categories','sop_versions','sop_preferences']) {
+      expect((await db.query('select * from public.'+table)).rows).toHaveLength(0)
+    }
+    await expect(apply(edits)).rejects.toThrow('SOP_LOGIN_REQUIRED')
+    expect((await db.query('select public.sop_export_library($1) lib',[account])).rows).toEqual([{lib:null}])
     expect((await db.query('select * from public.draft_pattern_backup_snapshots')).rows).toHaveLength(0)
     expect((await db.query('select * from public.draft_pattern_backup_heads')).rows).toHaveLength(0)
     await db.exec(`set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001'; set request.jwt.claims = '{"is_anonymous":true}';`)
@@ -44,6 +65,8 @@ it('enforces snapshot ownership, immutable history, CAS and idempotent retries i
     await db.query('select * from public.draft_pattern_save_backup($1, $2, $3)', [reused, first, second])
     expect((await db.query('select record_count from public.draft_pattern_backup_snapshots order by created_at')).rows).toEqual([{ record_count: 1 }, { record_count: 0 }])
     await db.exec('set role anon;')
+    await expect(apply(edits)).rejects.toThrow('permission denied')
+    await expect(db.query('select value from public.sop_templates')).rejects.toThrow('permission denied')
     await expect(db.query('select * from public.draft_pattern_backup_snapshots')).rejects.toThrow('permission denied')
     await expect(db.query('select * from public.draft_pattern_save_backup($1, $2, $3)', [payload, second, first])).rejects.toThrow('permission denied')
   } finally { await db.close() }

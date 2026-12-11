@@ -2,7 +2,7 @@ import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
-export default function AppDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export default function AppDialog({ title, onClose, children, error }: { title: string; onClose: () => void; children: ReactNode; error?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useLayoutEffect(() => {
@@ -22,7 +22,7 @@ export default function AppDialog({ title, onClose, children }: { title: string;
       <header className="dialog-heading"><h2 id={titleId}>{title}</h2>
         <button className="icon-button" type="button" aria-label="닫기" onClick={onClose}><X size={20}/></button>
       </header>
-      <div className="dialog-body">{children}</div>
+      <div className="dialog-body">{error && <p className="ws-error" role="alert">{error}</p>}{children}</div>
     </div>
   </dialog>, document.body)
 }

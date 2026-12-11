@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
 import { blankDraft, STRUCTURE_KEYS, TYPE_KEYS, TYPE_LABELS, toRecord, type ReviewDraft, type TypeKey } from '../src/model'
 
 const structure = Object.fromEntries(STRUCTURE_KEYS.map(key => [key, 1])) as ReviewDraft['structure']
@@ -23,9 +23,9 @@ for (const width of [1280, 2048]) {
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 })
     const backup = JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), records })
-    await page.addInitScript(value => localStorage.setItem('sop-score-tracker:records:v1', value), backup)
+    await page.addInitScript(value => localStorage.setItem('qa:sop-reviews', value), backup)
     await page.goto('./')
-    await expect(page).toHaveTitle('SOP Score Tracker')
+    await expect(page).toHaveTitle('SOP Workspace')
     await expect(page.getByRole('heading', { name: 'Recent Reviews' })).toBeVisible()
     const toolbar = page.locator('.recent-toolbar')
     const applicationFilter = toolbar.getByRole('combobox', { name: 'Application Type' })
@@ -115,7 +115,7 @@ for (const width of [1280, 2048]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await expect(page.locator('vite-error-overlay')).toHaveCount(0)
     expect(errors).toEqual([])
-    expect(await page.evaluate(() => localStorage.getItem('sop-score-tracker:records:v1'))).toBe(backup)
+    expect(await page.evaluate(() => localStorage.getItem('qa:sop-reviews'))).toBe(backup)
     if (process.env.FILTER_QA_DIR) await page.screenshot({ path: `${process.env.FILTER_QA_DIR}/application-type-${width}.png` })
   })
 }

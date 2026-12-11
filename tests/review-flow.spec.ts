@@ -1,5 +1,5 @@
 import { showStatistics, editSelectedReview } from './ui'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
 
 test('chosen defaults and review save persist after reload', async ({ page }) => {
   await page.goto('./')
@@ -30,6 +30,7 @@ test('chosen defaults and review save persist after reload', async ({ page }) =>
     await row.getByRole('button', { name: '1' }).click()
   }
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('button', { name: 'QA Student', exact: true })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Time Spent' }).getByRole('button', { name: '60m' })).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
@@ -61,6 +62,7 @@ test('revision focus saves independently and appears in filtered dashboard stati
   await page.locator('#student-name').fill('QA Revision')
   for (const row of await page.locator('.score-row').all()) await row.getByRole('button', { name: '1' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await showStatistics(page, 'Language comparison')
   await expect(page.locator('.chart-card').filter({ hasText: 'Academic Plan Rebuild Rate' })).toContainText('100%')
   await showStatistics(page, 'Problem patterns')
@@ -87,8 +89,9 @@ test('legacy localStorage reviews without revision fields load as None', async (
   await page.locator('#student-name').fill('QA Old Review')
   for (const row of await page.locator('.score-row').all()) await row.getByRole('button', { name: '1' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await page.evaluate(() => {
-    const key = 'sop-score-tracker:records:v1'
+    const key = 'qa:sop-reviews'
     const backup = JSON.parse(localStorage.getItem(key)!)
     delete backup.records[0].revision_academic_plan
     delete backup.records[0].revision_conclusion
@@ -118,8 +121,9 @@ test('an old free-text Field stays visible until it is recategorized', async ({ 
     await row.getByRole('button', { name: '1' }).click()
   }
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await page.evaluate(() => {
-    const key = 'sop-score-tracker:records:v1'
+    const key = 'qa:sop-reviews'
     const backup = JSON.parse(localStorage.getItem(key)!)
     backup.records[0].field = 'Psychology'
     localStorage.setItem(key, JSON.stringify(backup))
@@ -132,6 +136,7 @@ test('an old free-text Field stays visible until it is recategorized', async ({ 
   await expect(page.locator('#field option[value="Psychology"]')).toHaveText('Existing: Psychology')
   await page.locator('#field').selectOption('Social Sciences')
   await page.getByRole('button', { name: 'Update Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
   await expect(page.getByRole('row', { name: /QA Legacy/ })).toContainText('Social Sciences')
 })
 
@@ -149,6 +154,7 @@ test('problem type rules block an empty new-pattern note', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Unclassified')
   await page.locator('#pattern-note').fill('기존 유형으로 설명되지 않는 패턴')
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('button', { name: 'QA Pattern', exact: true })).toBeVisible()
 })
 
@@ -159,6 +165,7 @@ test('missing-example and sentence rework save, restore, and appear in dashboard
   await page.locator('.check-row').filter({ hasText: 'Develop Missing Examples' }).click()
   await page.locator('.check-row').filter({ hasText: 'Reconstruct Sentences' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('row', { name: /QA Missing Examples/ })).toContainText('2 / 6')
   await page.reload()
   await page.getByRole('button', { name: 'Review Overview', exact: true }).click()
@@ -188,6 +195,7 @@ test('Type 5 shares the existing card flow and appears in filtered distribution 
   await careerType.click()
   await expect(form.locator('.type-choice input:checked')).toHaveCount(2)
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('row', { name: /QA Career Summary/ })).toContainText('T3, T5')
   await page.reload()
   await showStatistics(page, 'Problem patterns')
@@ -225,6 +233,7 @@ test('Type 6 requires a selected genre, coexists with Type 2, and restores both 
   await subtypes.locator('.type-choice').filter({ hasText: 'Prompt-Response / Q&A Style' }).click()
   await expect(subtypes.locator('input:checked')).toHaveCount(2)
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('row', { name: /QA Genre Mismatch/ })).toContainText('T2, T6')
   await page.reload()
   await showStatistics(page, 'Problem patterns')
@@ -240,7 +249,8 @@ test('Type 6 requires a selected genre, coexists with Type 2, and restores both 
   await type6.click()
   await expect(subtypes).toHaveCount(0)
   await page.getByRole('button', { name: 'Update Review' }).click()
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records[0].genreMismatchSubtypes)).toEqual([])
+  await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records[0].genreMismatchSubtypes)).toEqual([])
 })
 
 test('Type 7 saves with another problem type and appears in filtered distribution', async ({ page }) => {
@@ -253,6 +263,7 @@ test('Type 7 saves with another problem type and appears in filtered distributio
   await form.locator('.type-choice').filter({ hasText: 'Type 1 — Length + Structure' }).click()
   await type7.click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('row', { name: /QA Weak English/ })).toContainText('T1, T7')
   await page.reload()
   await showStatistics(page, 'Problem patterns')
@@ -278,6 +289,7 @@ test('Type 8 saves with another problem type and appears in filtered distributio
   await form.locator('.type-choice').filter({ hasText: 'Type 1 — Length + Structure' }).click()
   await type8.click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await expect(page.getByRole('row', { name: /QA Abstract Evidence/ })).toContainText('T1, T8')
   await page.reload()
   await showStatistics(page, 'Problem patterns')
@@ -302,12 +314,14 @@ test('Career Stage and Sector save independently and filter dashboard statistics
   for (const row of await page.locator('.score-row').all()) await row.getByRole('button', { name: '1' }).click()
   await page.locator('.type-choice').filter({ hasText: 'Type 5' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records[0].sector))
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records[0].sector))
     .toBe('Public Sector')
 
   await page.locator('#student-name').fill('QA Not specified')
   for (const row of await page.locator('.score-row').all()) await row.getByRole('button', { name: '1' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   await page.reload()
   await page.getByRole('button', { name: 'Review Overview', exact: true }).click()
   await page.getByRole('button', { name: 'QA Public Sector', exact: true }).click()
@@ -317,6 +331,7 @@ test('Career Stage and Sector save independently and filter dashboard statistics
   await expect(page.locator('#career-stage')).toHaveValue('Early Career')
   await page.locator('#sector').selectOption('Corporate')
   await page.getByRole('button', { name: 'Update Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
   await showStatistics(page, 'Problem patterns')
   const distribution = page.locator('.analysis-card').filter({ hasText: 'Problem Type Distribution' })
   await page.getByRole('button', { name: 'Filters' }).click()
@@ -347,6 +362,7 @@ test('legacy Background values migrate on load and save as independent fields', 
   await page.locator('#student-name').fill('QA Migration')
   for (const row of await page.locator('.score-row').all()) await row.getByRole('button', { name: '1' }).click()
   await page.getByRole('button', { name: 'Save Review' }).click()
+  await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
   const cases = [
     ['Fresh Graduate', 'Student / Fresh Graduate', ''],
     ['Corporate', '', 'Corporate'], ['Public Sector', '', 'Public Sector'],
@@ -354,7 +370,7 @@ test('legacy Background values migrate on load and save as independent fields', 
   ]
   for (const [background, careerStage, sector] of cases) {
     await page.evaluate(background => {
-      const key = 'sop-score-tracker:records:v1'
+      const key = 'qa:sop-reviews'
       const backup = JSON.parse(localStorage.getItem(key)!)
       delete backup.records[0].careerStage
       delete backup.records[0].sector
@@ -369,7 +385,8 @@ test('legacy Background values migrate on load and save as independent fields', 
     await expect(page.locator('#career-stage')).toHaveValue(careerStage)
     await expect(page.locator('#sector')).toHaveValue(sector)
     await page.getByRole('button', { name: 'Update Review' }).click()
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records[0])
+    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records[0])
     expect(stored).toMatchObject({ careerStage, sector })
     expect(stored).not.toHaveProperty('background')
   }

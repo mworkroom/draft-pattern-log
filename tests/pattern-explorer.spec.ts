@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
+import type { Page } from '@playwright/test'
 import { blankDraft, MBTI_OPTIONS, STRUCTURE_KEYS, TYPE_KEYS, TYPE_LABELS, toRecord, type ReviewRecordV1 } from '../src/model'
 
 function makeRecord(name: string, overrides: Partial<ReviewRecordV1> = {}) {
@@ -19,7 +20,7 @@ const records = [
 
 async function seed(page: Page, data = records) {
   await page.goto('./')
-  await page.evaluate(value => localStorage.setItem('sop-score-tracker:records:v1', value), JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), records: data }))
+  await page.evaluate(value => localStorage.setItem('qa:sop-reviews', value), JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), records: data }))
   await page.reload()
 }
 
@@ -28,7 +29,7 @@ test('three views have distinct contents, persistent independent filters, and or
   const overview = page.getByRole('region', { name: 'Review Overview', exact: true })
   const explorer = page.getByRole('region', { name: 'Pattern Explorer', exact: true })
   const stats = page.getByRole('region', { name: 'Statistics', exact: true })
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button')).toHaveText(['Review Overview', 'Pattern Explorer', 'Statistics'])
+  await expect(page.getByRole('navigation', { name: '작업 메뉴' }).getByRole('button')).toHaveText(['Review Overview', 'Pattern Explorer', 'Statistics', 'CSV'])
   await expect(overview).toBeVisible()
   await expect(explorer).toBeHidden()
   await expect(stats).toBeHidden()
@@ -85,7 +86,7 @@ test('read-only selection preserves a new draft and explicit Edit protects unsav
   await seed(page)
   await page.locator('#student-name').fill('Unsaved new record')
   await page.locator('#short-notes').fill('Keep this draft.')
-  const before = await page.evaluate(() => localStorage.getItem('sop-score-tracker:records:v1'))
+  const before = await page.evaluate(() => localStorage.getItem('qa:sop-reviews'))
   await page.getByRole('button', { name: 'Pattern Explorer', exact: true }).click()
   const explorer = page.getByRole('region', { name: 'Pattern Explorer', exact: true })
   const mina = explorer.locator('.matching-reviews-table tbody tr').filter({ hasText: 'Mina' }).filter({ hasText: '1차' })
@@ -95,7 +96,7 @@ test('read-only selection preserves a new draft and explicit Edit protects unsav
   await expect(page.locator('#student-name')).toBeDisabled()
   await expect(page.locator('#short-notes')).toHaveValue('Connect the experience and motivation.')
   await expect(page.getByRole('group', { name: 'Logic Connection', exact: true }).getByRole('button', { name: '0', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  expect(await page.evaluate(() => localStorage.getItem('sop-score-tracker:records:v1'))).toBe(before)
+  expect(await page.evaluate(() => localStorage.getItem('qa:sop-reviews'))).toBe(before)
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('button', { name: 'Edit Review', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Review Details' })).toBeVisible()
@@ -114,7 +115,8 @@ test('read-only selection preserves a new draft and explicit Edit protects unsav
   await page.getByRole('button', { name: 'Back to input' }).click()
   await expect(page.locator('#short-notes')).toHaveValue('Updated evidence notes.')
   await page.getByRole('button', { name: 'Update Review', exact: true }).click()
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records)
+  await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
   expect(stored).toHaveLength(records.length)
   expect(stored.find((record: ReviewRecordV1) => record.id === 'mina-1').notes).toBe('Updated evidence notes.')
   expect(Object.keys(stored[0]).sort()).toEqual(Object.keys(records[0]).sort())
@@ -152,8 +154,8 @@ for (const width of [2048, 1280, 900, 390]) {
     await page.setViewportSize({ width, height: width >= 1280 ? 1000 : 844 })
     const many = [...records, ...Array.from({ length: 14 }, (_, index) => makeRecord(`Case ${index + 1}`, { id: `extra-${index}`, mbti: index % 2 ? 'INFJ' : 'INTJ', problemTypes: ['type3'] }))]
     await seed(page, many)
-    await expect(page).toHaveTitle('SOP Score Tracker')
-    await expect(page.getByRole('button', { name: '클라우드 백업', exact: true })).toBeVisible()
+    await expect(page).toHaveTitle('SOP Workspace')
+    await expect(page.getByRole('button', { name: '설정', exact: true })).toBeVisible()
     await expect(page.locator('.reviews-table .student-link')).toHaveCount(20)
     expect(await page.locator('.overview-view .record-table-scroll').evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(150)
     expect(await page.locator('.reviews-table th').first().evaluate(el => getComputedStyle(el).position)).toBe('sticky')

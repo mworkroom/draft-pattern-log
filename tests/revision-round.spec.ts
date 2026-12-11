@@ -1,5 +1,5 @@
 import { showStatistics, editSelectedReview } from './ui'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
 import { blankDraft, STRUCTURE_KEYS, toRecord, type ReviewDraft } from '../src/model'
 
 const structure = Object.fromEntries(STRUCTURE_KEYS.map(key => [key, 1])) as ReviewDraft['structure']
@@ -21,7 +21,7 @@ for (const width of [1280, 2048]) {
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 })
     await page.goto('./')
-    await expect(page).toHaveTitle('SOP Score Tracker')
+    await expect(page).toHaveTitle('SOP Workspace')
     const roundControl = page.getByRole('group', { name: 'Revision Round', exact: true })
     await expect(roundControl.getByRole('button')).toHaveText(['1', '2', '3'])
     await expect(roundControl.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -32,7 +32,7 @@ for (const width of [1280, 2048]) {
     expect(roundLayout.font).toBeGreaterThanOrEqual(14)
     expect(roundLayout.fits).toBe(true)
     await expect(page.getByRole('button', { name: 'Save Review', exact: true })).toBeInViewport()
-    await page.evaluate(value => localStorage.setItem('sop-score-tracker:records:v1', value), JSON.stringify({
+    await page.evaluate(value => localStorage.setItem('qa:sop-reviews', value), JSON.stringify({
       schemaVersion: 1, exportedAt: new Date().toISOString(), records: [legacy, ...records.slice(1)],
     }))
     await page.reload()
@@ -68,12 +68,13 @@ for (const width of [1280, 2048]) {
       await expect(table.locator('.revision-round-badge')).toHaveCount(1)
     }
     await page.getByRole('button', { name: 'Review Overview', exact: true }).click()
-    await table.getByRole('button', { name: '정유진', exact: true }).click()
+    await table.locator('tbody tr').filter({hasText:'3차'}).getByRole('button', { name: '정유진', exact: true }).click()
     await editSelectedReview(page)
     await expect(roundControl.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await roundControl.getByRole('button', { name: '2', exact: true }).click()
     await expect(type4.locator('input')).toBeChecked()
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
+    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
     await expect(total).toHaveText('0')
     await roundFilter.selectOption('2')
     await expect(total).toHaveText('2')
@@ -81,7 +82,7 @@ for (const width of [1280, 2048]) {
     await page.getByRole('button', { name: 'Clear all', exact: true }).click()
     await expect(total).toHaveText('3')
     await page.reload()
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records)
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     expect(saved.map((record: { studentName: string }) => record.studentName)).toEqual(['정유진', '정유진', '정유진'])
     expect(saved.map((record: { revisionRound: number }) => record.revisionRound)).toEqual([1, 2, 2])
     await expect(table.locator('.revision-round-badge')).toHaveText(['2차', '2차', '1차'])

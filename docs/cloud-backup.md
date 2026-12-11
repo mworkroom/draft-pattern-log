@@ -1,5 +1,7 @@
 # Draft Pattern Log 클라우드 백업
 
+SOP Workspace로 전환하기 전의 백업 및 복구 절차를 기록한 문서입니다. 새 버전의 Score Tracker는 로그인 계정의 리뷰를 건별로 저장합니다. 첫 이전 화면에서 기존 브라우저·폴더 JSON·클라우드 기록을 비교할 수 있으며, 이전 후에는 설정에서 리뷰를 내보내거나 과거 백업을 다시 불러올 수 있습니다. Comment Builder의 템플릿과 버전 이력은 Template Manager의 JSON 내보내기·가져오기로 관리합니다.
+
 기존 브라우저 저장과 폴더 JSON 백업을 유지하고, `mworkroom` (`ddlwainwollvpaeccpty`)에 계정별 전체 JSON 백업을 추가한다. 클라우드는 추가 복구 경로이며, 앱의 분석은 기존 로컬 기록으로 계산한다.
 
 ## 첫 연결

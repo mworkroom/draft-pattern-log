@@ -1,5 +1,5 @@
 import { showStatistics } from './ui'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
 
 for (const width of [1280, 2048]) {
   test(`readable typography fits a ${width}px desktop viewport`, async ({ page }) => {

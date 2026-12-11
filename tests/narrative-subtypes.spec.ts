@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
+import type { Locator } from '@playwright/test'
 import { editSelectedReview, showStatistics } from './ui'
 
 const type4Name = 'Type 4 — Narrative / Argument-led Structure'
@@ -22,7 +23,7 @@ for (const width of [1280, 2048]) {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 })
     await page.goto('./')
     await expect(page).toHaveURL(/\/draft-pattern-log\/$/)
-    await expect(page).toHaveTitle('SOP Score Tracker')
+    await expect(page).toHaveTitle('SOP Workspace')
     const form = page.getByRole('region', { name: 'Review editor' })
     const type4 = form.locator('.type-choice').filter({ hasText: type4Name })
     const narrative = form.getByRole('group', { name: 'Type 4 subtypes', exact: true })
@@ -55,8 +56,9 @@ for (const width of [1280, 2048]) {
     await expect(page.getByRole('button', { name: 'Save Review', exact: true })).toBeInViewport()
     if (process.env.NARRATIVE_QA_DIR) await page.screenshot({ path: `${process.env.NARRATIVE_QA_DIR}/narrative-subtypes-${width}.png` })
     await page.getByRole('button', { name: 'Save Review', exact: true }).click()
+    await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
     await page.evaluate(() => {
-      const key = 'sop-score-tracker:records:v1'
+      const key = 'qa:sop-reviews'
       const backup = JSON.parse(localStorage.getItem(key)!)
       const original = backup.records[0]
       const legacy = { ...original, id: 'legacy-narrative', studentName: 'Legacy Narrative', problemTypes: ['type4'], genreMismatchSubtypes: [] }
@@ -133,8 +135,9 @@ for (const width of [1280, 2048]) {
     await expect(narrative).toHaveCount(0)
     await expect(genre.getByRole('checkbox', { checked: true })).toHaveCount(2)
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
+    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
     await page.reload()
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records)
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     const current = saved.find((record: { studentName: string }) => record.studentName === 'New Argument Review')
     expect(current.narrativeSubtypes).toEqual([])
     expect(current.genreMismatchSubtypes).toEqual(['researchProposal', 'promptResponse'])

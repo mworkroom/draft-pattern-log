@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './workspaceFixture'
 import { blankDraft, MBTI_OPTIONS, STRUCTURE_KEYS, toRecord, type ReviewDraft } from '../src/model'
 
 const structure = Object.fromEntries(STRUCTURE_KEYS.map(key => [key, 1])) as ReviewDraft['structure']
@@ -17,7 +17,7 @@ for (const width of [1280, 2048]) {
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 })
     await page.goto('./')
-    await expect(page).toHaveTitle('SOP Score Tracker')
+    await expect(page).toHaveTitle('SOP Workspace')
     await expect(page.locator('vite-error-overlay')).toHaveCount(0)
     const input = page.locator('#mbti')
     await expect(input.locator('option')).toHaveText(['Not specified', ...MBTI_OPTIONS])
@@ -25,7 +25,7 @@ for (const width of [1280, 2048]) {
     const distribution = page.getByRole('region', { name: 'MBTI Distribution', exact: true })
     await expect(distribution.locator('.mbti-stat')).toHaveCount(MBTI_OPTIONS.length)
     await expect(distribution.locator('.mbti-stat small')).toHaveText(Array(MBTI_OPTIONS.length).fill('0%'))
-    await page.evaluate(value => localStorage.setItem('sop-score-tracker:records:v1', value), JSON.stringify({
+    await page.evaluate(value => localStorage.setItem('qa:sop-reviews', value), JSON.stringify({
       schemaVersion: 1, exportedAt: new Date().toISOString(), records: [...classified, repeat, legacy],
     }))
     await page.reload()
@@ -51,6 +51,7 @@ for (const width of [1280, 2048]) {
     await input.selectOption('ENTJ')
     await expect(page.getByRole('button', { name: 'Update Review', exact: true })).toBeInViewport()
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
+    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
     await expect(explorer.locator('.matching-reviews-table .student-link')).toHaveCount(0)
     await explorer.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(group('INTJ').locator('span').first()).toHaveText('1 review')
@@ -65,7 +66,8 @@ for (const width of [1280, 2048]) {
     await page.getByRole('button', { name: 'Edit Review', exact: true }).click()
     await input.selectOption('')
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sop-score-tracker:records:v1')!).records)
+    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     expect(stored.find((record: { id: string }) => record.id === repeat.id).mbti).toBe('')
     expect(stored.find((record: { studentName: string }) => record.studentName === 'MBTI Legacy').mbti).toBe('')
     await explorer.getByRole('button', { name: 'Clear', exact: true }).click()

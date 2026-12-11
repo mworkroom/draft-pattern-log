@@ -1,4 +1,4 @@
-name: Deploy SOP Score Tracker
+name: Deploy SOP Workspace
 
 on:
   push:
