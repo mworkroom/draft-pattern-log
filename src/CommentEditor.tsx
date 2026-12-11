@@ -5,6 +5,9 @@ import {
   blankTemplate,
   block,
   copyComment,
+  categoryGroups,
+  fillPendingDefaults,
+  defaultId,
   eligible,
   newComment,
   parts,
@@ -35,7 +38,12 @@ function initialDraft(account: string, lib: Library): CommentDraft {
           typeof b.heading === 'string',
       )
     )
-      return value
+      return fillPendingDefaults({
+        ...value,
+        pendingDefaults: Array.isArray(value.pendingDefaults)
+          ? value.pendingDefaults.filter((p: Part) => parts.includes(p))
+          : value.blocks.length ? [] : [...parts],
+      }, lib)
   } catch {
     /* An unavailable tab cache should not prevent editing. */
   }
@@ -58,6 +66,10 @@ export default function CommentEditor({
   const [update, setUpdate] = useState<Block | null>(null)
   const [drag, setDrag] = useState('')
   const [notice, setNotice] = useState('')
+  const [problemCategory, setProblemCategory] = useState<string | undefined>()
+  useEffect(() => {
+    setDraft(prev => fillPendingDefaults(prev, library))
+  }, [library])
   useEffect(() => {
     try {
       sessionStorage.setItem(draftKey(account), JSON.stringify(draft))
@@ -84,7 +96,10 @@ export default function CommentEditor({
     if (old && changed(old) && !window.confirm('수정한 블록을 교체할까요?')) return
     const fresh = block(picker.part, source)
     if (old) patch(old.id, { ...fresh, id: old.id })
-    else setDraft((prev) => ({ ...prev, blocks: [...prev.blocks, fresh] }))
+    else setDraft((prev) => ({
+      ...prev, blocks: [...prev.blocks, fresh],
+      pendingDefaults: prev.pendingDefaults?.filter(p => p !== fresh.part),
+    }))
     setPicker(null)
     if (source)
       void actions.run(() =>
@@ -207,6 +222,10 @@ export default function CommentEditor({
                   />
                   <div className="ws-tools">
                     <button onClick={() => setPicker({ part, id: b.id })}>교체</button>
+                    {part === 'structure' && original && !original.archived &&
+                      library.categories.some(c => c.id === original.category && c.part === part) &&
+                      <button aria-pressed={defaultId(library,part) === original.id}
+                        onClick={() => actions.toggleDefault(original)}>기본 SOP Structure</button>}
                     {part === 'praise' && (
                       <button
                         onClick={() => {
@@ -279,6 +298,11 @@ export default function CommentEditor({
                 {multiple ? '블록 추가' : '문구 선택'}
               </button>
             )}
+            {part === 'praise' && !items.length && eligible(library, part).length > 0 && (
+              <button onClick={() => setDraft(prev => fillPendingDefaults({
+                ...prev, pendingDefaults: [...new Set([...(prev.pendingDefaults ?? []), part])],
+              }, library))}>랜덤 칭찬 넣기</button>
+            )}
           </section>
         )
       })}
@@ -286,6 +310,8 @@ export default function CommentEditor({
         <Picker
           library={library}
           part={picker.part}
+          preferredCategory={draft.blocks.find(b => b.id === picker.id)?.source?.category ?? problemCategory}
+          rememberCategory={setProblemCategory}
           close={() => setPicker(null)}
           insert={insert}
           actions={actions}
@@ -339,6 +365,8 @@ function Picker({
   insert,
   actions,
   manage,
+  preferredCategory,
+  rememberCategory,
 }: {
   library: Library
   part: Part
@@ -346,16 +374,32 @@ function Picker({
   insert: (t: Template | null) => void
   actions: LibraryActions
   manage: () => void
+  preferredCategory?: string
+  rememberCategory: (id: string) => void
 }) {
   const [search, setSearch] = useState(''),
     [more, setMore] = useState(false),
     [full, setFull] = useState('')
-  const matches = eligible(library, part).filter((t) =>
-    (t.title + ' ' + t.content).toLowerCase().includes(search.toLowerCase()),
-  )
+  const pool = eligible(library, part)
+  const categories = categoryGroups(library.categories.filter(c => c.part === 'problems')).flatMap(g => g.items)
+  const [category, setCategory] = useState(() => {
+    if (preferredCategory === '' || categories.some(c => c.id === preferredCategory)) return preferredCategory ?? ''
+    return categories.find(c => pool.some(t => t.category === c.id))?.id ?? categories[0]?.id ?? ''
+  })
+  const matches = pool.filter(t =>
+    (part !== 'problems' || !category || t.category === category) &&
+    (t.title + ' ' + t.content).toLowerCase().includes(search.toLowerCase()))
   return (
     <AppDialog title={partNames[part] + ' · 문구 선택'} onClose={close}>
       <div className="ws-picker">
+        {part === 'problems' && <label>문제 카테고리
+          <select value={category} onChange={e => {
+            setCategory(e.target.value); rememberCategory(e.target.value); setMore(false); setFull('')
+          }}>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="">전체 카테고리</option>
+          </select>
+        </label>}
         <input
           aria-label="템플릿 검색"
           placeholder="제목 또는 본문 검색"
@@ -384,6 +428,8 @@ function Picker({
                 >
                   <Star size={16} fill={t.favorite ? 'currentColor' : 'none'} />
                 </button>
+                {part === 'structure' && <button aria-pressed={defaultId(library,part) === t.id}
+                  onClick={() => actions.toggleDefault(t)}>기본 SOP Structure</button>}
               </div>
             </article>
           ))}

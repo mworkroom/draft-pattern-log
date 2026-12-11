@@ -39,15 +39,31 @@ export interface Library {
   templates: Template[]
   versions: Version[]
   closing: string
+  structureDefault?: string
 }
-export const defaultCategories: Category[] = [
-  ...parts.filter((part) => part !== 'problems').map((part) => ({ id: part, name: partNames[part], part })),
-  ...['Word Count', 'Paragraph Structure', 'Academic Plan', 'AI Patterns', 'Field-specific'].map((name) => ({
-    id: name.toLowerCase().replaceAll(' ', '-'),
-    name,
-    part: 'problems' as const,
-  })),
-]
+export const defaultCategories: Category[] = parts.flatMap((part): Category[] =>
+  part === 'problems'
+    ? ['AI Patterns', 'Word Count', 'Paragraph Structure', 'Academic Plan', 'Field-specific'].map((name) => ({
+        id: name.toLowerCase().replaceAll(' ', '-'), name, part,
+      }))
+    : [{ id: part, name: partNames[part], part }],
+)
+export function categoryGroups(categories: Category[]) {
+  const groups: { label: string; items: Category[] }[] = []
+  for (const part of parts) {
+    const label = part === 'praise' || part === 'openingIssue' ? 'Opening' : partNames[part]
+    const ranks = new Map(defaultCategories.filter(c => c.part === part).map((c, index) => [c.id, index]))
+    const items = categories.filter((c) => c.part === part).sort((a, b) =>
+      (ranks.get(a.id) ?? ranks.size) - (ranks.get(b.id) ?? ranks.size)
+        || a.name.localeCompare(b.name, 'ko') || a.id.localeCompare(b.id),
+    )
+    if (!items.length) continue
+    const previous = groups.at(-1)
+    if (previous?.label === label) previous.items.push(...items)
+    else groups.push({ label, items })
+  }
+  return groups
+}
 export function blankTemplate(category: string): Template {
   const date = new Date().toISOString()
   return {
@@ -74,6 +90,7 @@ export interface Block {
 export interface CommentDraft {
   blocks: Block[]
   headings: boolean
+  pendingDefaults?: Part[]
 }
 export function block(part: Part, source: Template | null): Block {
   return { id: crypto.randomUUID(), part, source, content: source?.content ?? '', heading: source?.heading ?? '' }
@@ -83,13 +100,30 @@ export function eligible(library: Library, part: Part) {
     .filter((t) => !t.archived && library.categories.some((c) => c.id === t.category && c.part === part))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.uses - a.uses || a.title.localeCompare(b.title))
 }
+export const configurableParts = ['structure', 'closing'] as const
+export function defaultId(lib: Library, part: Part) {
+  return part === 'closing' ? lib.closing : part === 'structure' ? lib.structureDefault ?? '' : ''
+}
+export function defaultChange(lib: Library, part: 'structure' | 'closing', next: string) {
+  const id = part
+  const preference = (template: string) => template ? {id, template} : null
+  return change('sop_preferences', preference(defaultId(lib, part)), preference(next))
+}
+export function fillPendingDefaults(draft: CommentDraft, lib: Library): CommentDraft {
+  const additions: Block[] = []
+  for (const part of draft.pendingDefaults ?? []) {
+    if (draft.blocks.some(b => b.part === part)) continue
+    const pool = eligible(lib, part)
+    const chosen = part === 'praise' ? pool[Math.floor(Math.random() * pool.length)] : pool.find(t => t.id === defaultId(lib, part))
+    if (chosen) additions.push(block(part, chosen))
+  }
+  return additions.length ? {
+    ...draft, blocks: [...draft.blocks, ...additions],
+    pendingDefaults: draft.pendingDefaults?.filter(part => !additions.some(b => b.part === part)),
+  } : draft
+}
 export function newComment(lib: Library): CommentDraft {
-  const praise = eligible(lib, 'praise')
-  const closing = eligible(lib, 'closing').find((t) => t.id === lib.closing)
-  const blocks: Block[] = []
-  if (praise.length) blocks.push(block('praise', praise[Math.floor(Math.random() * praise.length)]))
-  if (closing) blocks.push(block('closing', closing))
-  return { blocks, headings: false }
+  return fillPendingDefaults({blocks: [], headings: false, pendingDefaults: ['praise', ...configurableParts]}, lib)
 }
 export function paragraphs(draft: CommentDraft): string[] {
   const result: string[] = []
@@ -206,6 +240,9 @@ export function parseLibrary(raw: unknown): Library {
   )
     throw new Error('유효한 템플릿 라이브러리 JSON을 선택해 주세요.')
   const lib = raw as unknown as Library
+  if (raw.structureDefault !== undefined && (typeof raw.structureDefault !== 'string' ||
+    (raw.structureDefault && !eligible(lib,'structure').some(t => t.id === raw.structureDefault))
+  )) throw new Error('SOP Structure 기본 템플릿을 확인해 주세요.')
   if (
     [lib.categories, lib.templates, lib.versions].some(
       (rows) => new Set(rows.map((r) => r.id)).size !== rows.length,
@@ -233,10 +270,11 @@ export function libraryDiff(current: Library, incoming: Library) {
       else identical++
     }
   }
-  if (current.closing !== incoming.closing) {
-    const preference = (template: string) => (template ? { id: 'closing', template } : null)
-    const edit = change('sop_preferences', preference(current.closing), preference(incoming.closing))
-    if (current.closing) conflicts.push(edit)
+  for (const part of configurableParts) {
+    if (part === 'structure' && incoming.structureDefault === undefined) continue
+    if (defaultId(current, part) === defaultId(incoming, part)) continue
+    const edit = defaultChange(current, part, defaultId(incoming, part))
+    if (defaultId(current, part)) conflicts.push(edit)
     else added.push(edit)
   }
   return { added, conflicts, identical }

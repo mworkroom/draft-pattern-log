@@ -2,6 +2,9 @@ import { useRef, useState } from 'react'
 import AppDialog from './AppDialog'
 import {
   blankTemplate,
+  categoryGroups,
+  defaultCategories,
+  defaultId,
   libraryDiff,
   libraryFile,
   parseLibrary,
@@ -12,7 +15,7 @@ import {
   type Template,
   type Version,
 } from './commentModel'
-import { closingChange, type LibraryActions } from './CommentWorkspace'
+import type { LibraryActions } from './CommentWorkspace'
 import { change } from './workspaceData'
 import { downloadText } from './storage'
 
@@ -45,10 +48,10 @@ export function TemplateForm({
       <label>
         카테고리
         <select value={t.category} onChange={(e) => set({ ...t, category: e.target.value })}>
-          {library.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+          {categoryGroups(library.categories).map(({label, items}) => (
+            <optgroup key={label} label={label}>
+              {items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </optgroup>
           ))}
         </select>
       </label>
@@ -85,6 +88,7 @@ export default function TemplateManager({ library, actions }: { library: Library
   const [importBase, setImportBase] = useState<Library | null>(null)
   const [notice, setNotice] = useState('')
   const file = useRef<HTMLInputElement>(null)
+  const groups = categoryGroups(library.categories)
   const rows = library.templates
     .filter(
       (t) =>
@@ -95,10 +99,11 @@ export default function TemplateManager({ library, actions }: { library: Library
     .sort((a, b) => a.title.localeCompare(b.title))
   const selected = rows.find((t) => t.id === selection) ?? rows[0]
   const cat = library.categories.find((c) => c.id === category)
+  const categoryInUse = library.templates.some(t => t.category === category)
+  const selectedPart = library.categories.find(c => c.id === selected?.category)?.part
   const diff = incoming && importBase && libraryDiff(importBase, incoming)
   const setMeta = (t: Template, edits: Partial<Template>) => {
     const changes = [change('sop_templates', t, { ...t, ...edits } as Template)]
-    if (edits.archived && library.closing === t.id) changes.push(closingChange(t.id, ''))
     void actions.run(() => actions.commit(changes))
   }
   return (
@@ -125,7 +130,7 @@ export default function TemplateManager({ library, actions }: { library: Library
             onClick={() =>
               actions.edit({
                 original: null,
-                value: blankTemplate(category || library.categories[0].id),
+                value: blankTemplate(category || groups[0].items[0].id),
                 onSaved: (t) => {
                   select(t.id)
                   setArchived(false)
@@ -162,15 +167,28 @@ export default function TemplateManager({ library, actions }: { library: Library
           <button aria-pressed={!category} onClick={() => selectCategory('')}>
             전체
           </button>
-          {library.categories.map((c) => (
-            <button key={c.id} aria-pressed={category === c.id} onClick={() => selectCategory(c.id)}>
-              {c.name}
-            </button>
+          {groups.map(({label, items}) => (
+            <div key={label} role="group" aria-label={label} className="ws-category-group">
+              {items.map((c) => (
+                <button key={c.id} aria-pressed={category === c.id} onClick={() => selectCategory(c.id)}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
           ))}
           <button onClick={() => setCategoryEdit({ id: '', name: '', part: cat?.part ?? 'problems' })}>
             + 카테고리 추가
           </button>
           {cat && <button onClick={() => setCategoryEdit({ ...cat })}>카테고리 수정</button>}
+          {cat && !defaultCategories.some(c => c.id === cat.id) && <>
+            <button disabled={categoryInUse} onClick={() => void actions.run(async () => {
+              if (!window.confirm('‘' + cat.name + '’ 카테고리를 삭제할까요?')) return
+              await actions.commit([change('sop_categories', cat, null)])
+              selectCategory('')
+              setNotice('카테고리를 삭제했습니다.')
+            })}>카테고리 삭제</button>
+            {categoryInUse && <p>보관함을 포함해 이 카테고리의 템플릿을 다른 카테고리로 옮기면 삭제할 수 있습니다.</p>}
+          </>}
         </aside>
         <section className="ws-list">
           <h3>템플릿 목록</h3>
@@ -238,19 +256,12 @@ export default function TemplateManager({ library, actions }: { library: Library
                 >
                   복제
                 </button>
-                {!selected.archived &&
-                  library.categories.find((c) => c.id === selected.category)?.part === 'closing' && (
+                {!selected.archived && (selectedPart === 'structure' || selectedPart === 'closing') && (
                     <button
-                      aria-pressed={library.closing === selected.id}
-                      onClick={() =>
-                        void actions.run(() =>
-                          actions.commit([
-                            closingChange(library.closing, library.closing === selected.id ? '' : selected.id),
-                          ]),
-                        )
-                      }
+                      aria-pressed={defaultId(library,selectedPart) === selected.id}
+                      onClick={() => actions.toggleDefault(selected)}
                     >
-                      기본 Closing
+                      {selectedPart === 'closing' ? '기본 Closing' : '기본 SOP Structure'}
                     </button>
                   )}
                 <button
@@ -278,7 +289,6 @@ export default function TemplateManager({ library, actions }: { library: Library
                       const related = await actions.versionsFor(selected.id)
                       const changes = related.map((v) => change('sop_versions', v, null))
                       changes.push(change('sop_templates', selected, null))
-                      if (library.closing === selected.id) changes.push(closingChange(selected.id, ''))
                       await actions.commit(changes)
                     })
                   }
@@ -305,7 +315,8 @@ export default function TemplateManager({ library, actions }: { library: Library
                 className="tool-button"
                 onClick={() =>
                   void actions.run(async () => {
-                    await actions.saveContent(selected, { ...v.snapshot, uses: selected.uses })
+                    const category = library.categories.some(c => c.id === v.snapshot.category) ? v.snapshot.category : selected.category
+                    await actions.saveContent(selected, { ...v.snapshot, category, uses: selected.uses })
                     setHistory(null)
                   })
                 }
@@ -331,11 +342,6 @@ export default function TemplateManager({ library, actions }: { library: Library
                 }
                 if (!updated.name) return
                 const edits = [change('sop_categories', old, updated)]
-                if (
-                  updated.part !== 'closing' &&
-                  library.templates.some((t) => t.category === updated.id && t.id === library.closing)
-                )
-                  edits.push(closingChange(library.closing, ''))
                 await actions.commit(edits)
                 selectCategory(updated.id)
                 setCategoryEdit(null)
@@ -380,7 +386,7 @@ export default function TemplateManager({ library, actions }: { library: Library
                     {(c.after as Template)?.title ||
                       (c.after as { name?: string })?.name ||
                       (c.after as Version)?.snapshot?.title ||
-                      '기본 Closing'}
+                      (c.id === 'structure' ? '기본 SOP Structure' : '기본 Closing')}
                   </li>
                 ))}
               </ul>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   blankTemplate,
   block,
+  categoryGroups,
   defaultCategories,
   eligible,
   libraryDiff,
@@ -19,6 +20,16 @@ const example = (title: string, category: string) => ({
   content: 'Example ' + title,
 })
 describe('comment workspace', () => {
+  it('orders existing, renamed and reassigned categories by their current section', () => {
+    const categories = [...defaultCategories].reverse().map(c => ({...c, name: c.id === 'ai-patterns' ? 'Renamed' : c.name}))
+    categories.push({id:'custom', name:'Additional', part:'problems'})
+    const field = categories.find(c => c.id === 'field-specific')!
+    field.part = 'solutions'
+    const groups = categoryGroups(categories)
+    expect(groups.map(g => g.label)).toEqual(['Opening', 'SOP Structure', 'Problems', 'Solutions', 'Closing'])
+    expect(groups[2].items.map(c => c.name)).toEqual(['Renamed', 'Word Count', 'Paragraph Structure', 'Academic Plan', 'Additional'])
+    expect(groups[3].items.map(c => c.id)).toEqual(['solutions', 'field-specific'])
+  })
   it('starts in a blank library and selects active praise and the designated closing once', () => {
     expect(newComment(empty).blocks).toEqual([])
     const start = example('Start', 'praise'),
@@ -43,6 +54,15 @@ describe('comment workspace', () => {
         (t) => t.title,
       ),
     ).toEqual(['C', 'B', 'A'])
+  })
+  it('restores a structure default from JSON and keeps it when importing a legacy backup', () => {
+    const t = example('Outline','structure')
+    const legacy = {...empty,templates:[t]}
+    const current = {...legacy,structureDefault:t.id}
+    const parsed = parseLibrary(JSON.parse(libraryFile(current)))
+    expect(newComment(parsed).blocks.map(b => b.source?.id)).toEqual([t.id])
+    expect(libraryDiff(current,legacy).conflicts).toEqual([])
+    expect(libraryDiff(legacy,parsed).added).toMatchObject([{table:'sop_preferences',id:'structure'}])
   })
   it('keeps the numbered outline and escapes pasted content with both heading options', () => {
     const outline = { ...block('structure', null), content: '\tOverview\n1. One\n2. Two' }

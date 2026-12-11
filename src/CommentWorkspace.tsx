@@ -5,6 +5,9 @@ import TemplateManager, { TemplateForm } from './TemplateManager'
 import { applyChanges, change, errorText, readItems, type Change } from './workspaceData'
 import {
   defaultCategories,
+  configurableParts,
+  defaultId,
+  defaultChange,
   parseLibrary,
   type Category,
   type Library,
@@ -19,6 +22,7 @@ export interface LibraryActions {
   edit: (request: TemplateEdit) => void
   run: (work: () => Promise<void>) => Promise<void>
   commit: (changes: Change[]) => Promise<void>
+  toggleDefault: (t: Template) => void
   exportLibrary: () => Promise<Library>
   versionsFor: (id: string) => Promise<Version[]>
   saveContent: (old: Template | null, value: Template) => Promise<Template>
@@ -58,6 +62,7 @@ export default function CommentWorkspace({
           categories,
           templates,
           closing: prefs.find((p) => p.id === 'closing')?.template ?? '',
+          structureDefault: prefs.find(p => p.id === 'structure')?.template ?? '',
           versions: [],
         })
         setError('')
@@ -86,6 +91,19 @@ export default function CommentWorkspace({
     }
   }
   async function commit(changes: Change[]) {
+    if (!library) return
+    // Moving, archiving or deleting an item also clears its old section preference.
+    for (const part of configurableParts) {
+      const id = defaultId(library, part)
+      if (!id) continue
+      const templateEdit = changes.find(c => c.table === 'sop_templates' && c.id === id)
+      const template = templateEdit ? templateEdit.after as Template | null : library.templates.find(t => t.id === id)
+      const categoryEdit = changes.find(c => c.table === 'sop_categories' && c.id === template?.category)
+      const category = categoryEdit ? categoryEdit.after as Category | null : library.categories.find(c => c.id === template?.category)
+      if (template && !template.archived && category?.part === part) continue
+      const clear = defaultChange(library, part, '')
+      if (!changes.some(c => c.table === clear.table && c.id === clear.id)) changes.push(clear)
+    }
     await applyChanges(account, changes)
     setLibrary((prev) => {
       if (!prev) return prev
@@ -93,6 +111,8 @@ export default function CommentWorkspace({
       for (const c of changes) {
         if (c.table === 'sop_preferences' && c.id === 'closing')
           next.closing = (c.after as { template?: string } | null)?.template ?? ''
+        if (c.table === 'sop_preferences' && c.id === 'structure')
+          next.structureDefault = (c.after as {template?:string} | null)?.template ?? ''
         const replace = <T extends Category | Template | Version>(rows: T[]): T[] => {
           const others = rows.filter((row) => row.id !== c.id)
           return c.after ? [...others, c.after as T] : others
@@ -115,12 +135,6 @@ export default function CommentWorkspace({
       }
       edits.push(change('sop_versions', null, version))
     }
-    if (
-      library?.closing === saved.id &&
-      (saved.archived || library.categories.find((c) => c.id === saved.category)?.part !== 'closing')
-    ) {
-      edits.push(closingChange(saved.id, ''))
-    }
     await commit(edits)
     return saved
   }
@@ -128,6 +142,11 @@ export default function CommentWorkspace({
     error,
     run,
     commit,
+    toggleDefault: t => {
+      const part = library?.categories.find(c => c.id === t.category)?.part
+      if (!library || (part !== 'structure' && part !== 'closing') || t.archived) return
+      void run(() => commit([defaultChange(library, part, defaultId(library, part) === t.id ? '' : t.id)]))
+    },
     edit: setEditing,
     saveContent,
     versionsFor: (id) => readItems<Version>(account, 'sop_versions', { column: 'template_id', value: id }),
@@ -178,8 +197,4 @@ export default function CommentWorkspace({
       )}
     </div>
   )
-}
-export function closingChange(before: string, after: string) {
-  const pref = (template: string) => (template ? { id: 'closing', template } : null)
-  return change('sop_preferences', pref(before), pref(after))
 }

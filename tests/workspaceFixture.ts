@@ -79,6 +79,7 @@ export const test = base.extend<{
             templates: values('sop_templates'),
             versions: values('sop_versions'),
             closing: table('sop_preferences').get('closing')?.template ?? '',
+            structureDefault: table('sop_preferences').get('structure')?.template ?? '',
           },
         })
         return
