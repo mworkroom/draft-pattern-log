@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Star } from 'lucide-react'
 import AppDialog from './AppDialog'
-import { ProblemPresetForm, ProblemPresetPicker } from './ProblemPresets'
+import { CommentPresetForm, CommentPresetPicker } from './CommentPresets'
 import {
-  applyProblemPreset,
+  allowsMultipleBlocks,
+  applyPreset,
   blankTemplate,
   block,
   copyComment,
@@ -71,7 +72,6 @@ export default function CommentEditor({
   const [notice, setNotice] = useState('')
   const [problemCategory, setProblemCategory] = useState<string | undefined>()
   const [presetDialog, setPresetDialog] = useState<'save' | 'load' | null>(null)
-  const problemBlocks = draft.blocks.filter(b => b.part === 'problems')
   useEffect(() => {
     setDraft(prev => fillPendingDefaults(prev, library))
   }, [library])
@@ -123,6 +123,8 @@ export default function CommentEditor({
       <div className="ws-heading">
         <h2>Comment Builder</h2>
         <div className="ws-tools">
+          <button onClick={() => setPresetDialog('load')}>프리셋 불러오기</button>
+          <button disabled={!draft.blocks.length} onClick={() => setPresetDialog('save')}>프리셋으로 저장</button>
           <button
             onClick={() => {
               if (
@@ -148,24 +150,20 @@ export default function CommentEditor({
       )}
       {parts.map((part) => {
         const items = draft.blocks.filter((b) => b.part === part)
-        const multiple = part === 'problems' || part === 'solutions'
+        const multiple = allowsMultipleBlocks(part)
         return (
           <section key={part} className="ws-section" aria-label={partNames[part]}>
             <div className="ws-heading">
               <h3>{partNames[part]}</h3>
               {part === 'problems' && (
-                <div className="ws-tools">
-                  <label className="ws-check">
-                    <input
-                      type="checkbox"
-                      checked={draft.headings}
-                      onChange={(e) => setDraft({ ...draft, headings: e.target.checked })}
-                    />
-                    문제 소제목 표시
-                  </label>
-                  <button onClick={() => setPresetDialog('load')}>프리셋 불러오기</button>
-                  <button disabled={!items.length} onClick={() => setPresetDialog('save')}>프리셋으로 저장</button>
-                </div>
+                <label className="ws-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.headings}
+                    onChange={(e) => setDraft({ ...draft, headings: e.target.checked })}
+                  />
+                  문제 소제목 표시
+                </label>
               )}
             </div>
             {items.map((b, index) => {
@@ -317,13 +315,13 @@ export default function CommentEditor({
         )
       })}
       {presetDialog === 'save' && (
-        <ProblemPresetForm library={library} actions={actions} draftBlocks={problemBlocks}
+        <CommentPresetForm library={library} actions={actions} draft={draft}
           onClose={() => setPresetDialog(null)} onSaved={preset => setNotice(`‘${preset.title}’ 프리셋을 저장했습니다.`)} />
       )}
       {presetDialog === 'load' && (
-        <ProblemPresetPicker library={library} hasProblems={problemBlocks.length > 0}
+        <CommentPresetPicker library={library} draft={draft}
           onClose={() => setPresetDialog(null)} onApply={preset => {
-            const next = applyProblemPreset(draft, library, preset)
+            const next = applyPreset(draft, library, preset)
             if (!next) return
             setDraft(next)
             setPresetDialog(null)

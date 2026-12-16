@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import AppDialog from './AppDialog'
-import { ProblemPresetManager } from './ProblemPresets'
+import { CommentPresetManager } from './CommentPresets'
 import {
   blankTemplate,
   categoryGroups,
@@ -157,7 +157,7 @@ export default function TemplateManager({ library, actions }: { library: Library
         {(['templates', 'presets'] as const).map(key => (
           <button key={key} id={'ws-tab-' + key} role="tab" aria-selected={tab === key}
             aria-controls={'ws-panel-' + key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>
-            {key === 'templates' ? '문구 템플릿' : 'Problems 프리셋'}
+            {key === 'templates' ? '문구 템플릿' : '코멘트 프리셋'}
           </button>
         ))}
       </div>
@@ -180,7 +180,7 @@ export default function TemplateManager({ library, actions }: { library: Library
       />
       {notice && <p role="status">{notice}</p>}
       <div role="tabpanel" id="ws-panel-presets" aria-labelledby="ws-tab-presets" hidden={tab !== 'presets'}>
-        {tab === 'presets' && <ProblemPresetManager library={library} actions={actions} />}
+        {tab === 'presets' && <CommentPresetManager library={library} actions={actions} />}
       </div>
       <div role="tabpanel" id="ws-panel-templates" aria-labelledby="ws-tab-templates" hidden={tab !== 'templates'}>
       <div className="ws-library">

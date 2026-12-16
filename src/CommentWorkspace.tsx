@@ -8,11 +8,11 @@ import {
   configurableParts,
   defaultId,
   defaultChange,
-  isProblemPreset,
+  isPreset,
   parseLibrary,
   type Category,
   type Library,
-  type ProblemPreset,
+  type Preset,
   type Template,
   type Version,
 } from './commentModel'
@@ -66,7 +66,7 @@ export default function CommentWorkspace({
           templates,
           closing: prefs.find((p) => p.id === 'closing')?.template ?? '',
           structureDefault: prefs.find(p => p.id === 'structure')?.template ?? '',
-          problemPresets: prefs.filter(isProblemPreset),
+          problemPresets: prefs.filter(isPreset),
           versions: [],
         })
         setError('')
@@ -117,13 +117,13 @@ export default function CommentWorkspace({
           next.closing = (c.after as { template?: string } | null)?.template ?? ''
         if (c.table === 'sop_preferences' && c.id === 'structure')
           next.structureDefault = (c.after as {template?:string} | null)?.template ?? ''
-        const replace = <T extends Category | Template | Version | ProblemPreset>(rows: T[]): T[] => {
+        const replace = <T extends Category | Template | Version | Preset>(rows: T[]): T[] => {
           const others = rows.filter((row) => row.id !== c.id)
           return c.after ? [...others, c.after as T] : others
         }
         if (c.table === 'sop_categories') next.categories = replace(next.categories)
         if (c.table === 'sop_templates') next.templates = replace(next.templates)
-        if (c.table === 'sop_preferences' && (isProblemPreset(c.after) || isProblemPreset(c.before)))
+        if (c.table === 'sop_preferences' && (isPreset(c.after) || isPreset(c.before)))
           next.problemPresets = replace(next.problemPresets ?? [])
       }
       return next

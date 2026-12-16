@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from './workspaceFixture'
 
 for (const width of [1280, 2048]) {
-  test(`Problems preset lifecycle at ${width}px`, async ({ page, context }) => {
+  test(`whole-comment preset lifecycle at ${width}px`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 1152 })
     const errors: string[] = []
@@ -17,7 +17,7 @@ for (const width of [1280, 2048]) {
     const dialog = page.getByRole('dialog')
     const problems = page.getByRole('region', { name: 'Problems', exact: true })
     const bodies = problems.getByRole('textbox', { name: 'Problems 본문' })
-    const presetsTab = page.getByRole('tab', { name: 'Problems 프리셋' })
+    const presetsTab = page.getByRole('tab', { name: '코멘트 프리셋' })
 
     await builder.click()
     await manager.click()
@@ -29,31 +29,45 @@ for (const width of [1280, 2048]) {
     await expect(dialog).toHaveCount(0)
     await compose.click()
 
-    const solution = page.getByRole('region', { name: 'Solutions', exact: true })
-    await solution.getByRole('button', { name: '블록 추가' }).click()
-    await dialog.getByRole('button', { name: '직접 작성' }).click()
-    await solution.getByRole('textbox', { name: 'Solutions 본문' }).fill('다른 섹션의 기존 답변')
-    for (let i = 0; i < 2; i++) {
+    const writtenSections = [
+      ['Opening · 칭찬', '구체적인 강점이 잘 보입니다.'],
+      ['Opening · 다만', '다만 논점을 좁힐 필요가 있습니다.'],
+      ['SOP Structure', '핵심 질문을 먼저 제시하세요.'],
+      ['Solutions', '논점을 보여 주는 사례를 추가하세요.'],
+      ['Closing', '다음 초안에서 발전시키면 좋겠습니다.'],
+    ]
+    for (const [name, content] of writtenSections) {
+      const section = page.getByRole('region', { name, exact: true })
+      await section.getByRole('button', { name: name === 'Solutions' ? '블록 추가' : '문구 선택' }).click()
+      await dialog.getByRole('button', { name: '직접 작성' }).click()
+      await section.getByRole('textbox', { name: name + ' 본문' }).fill(content)
+    }
+    const solution = page.getByRole('textbox', { name: 'Solutions 본문' })
+    for (let i = 0; i < 3; i++) {
       await problems.getByRole('button', { name: '블록 추가' }).click()
       await dialog.locator('.ws-card-select').filter({ hasText: '공통 문구' }).click()
     }
+    await bodies.nth(0).fill('현재 코멘트에서 다듬은 공통 문구입니다.')
     await bodies.nth(1).fill('이번 학생 전용 본문')
     await problems.getByRole('checkbox').check()
     await problems.getByLabel('출력용 소제목').nth(1).fill('이번 학생 전용 제목')
-    const savePreset = problems.getByRole('button', { name: '프리셋으로 저장' })
+    const savePreset = page.getByRole('button', { name: '프리셋으로 저장' })
+    await savePreset.scrollIntoViewIfNeeded()
     await expect(savePreset).toBeInViewport()
     await savePreset.click()
     await dialog.getByLabel('프리셋 이름').fill('논점 구조')
-    const selectors = dialog.getByLabel('저장할 내용')
-    await expect(selectors.first().locator('option:checked')).toHaveText('공통 문구')
-    await expect(selectors.nth(1)).toHaveValue('')
+    const presetProblems = dialog.getByRole('group', { name: 'Problems', exact: true })
+    const selectors = presetProblems.getByLabel('저장할 내용')
+    await expect(selectors.first()).toHaveValue('text')
+    await selectors.nth(1).selectOption('personal')
+    await selectors.nth(2).selectOption({ label: '공통 문구' })
     await dialog.getByLabel('작성 메모 (선택)').fill('학생 글에서 근거 한 가지 찾기')
     const save = dialog.getByRole('button', { name: '프리셋 저장', exact: true })
     await save.scrollIntoViewIfNeeded()
     await expect(save).toBeInViewport()
     expect(await dialog.locator('.dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (process.env.WORKSPACE_QA_DIR)
-      await dialog.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, `preset-save-${width}.png`) })
+      await dialog.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, `comment-preset-save-${width}.png`) })
     await save.click()
     await expect(dialog).toHaveCount(0)
 
@@ -67,22 +81,25 @@ for (const width of [1280, 2048]) {
     const download = await downloadEvent
     const exported = await readFile((await download.path())!)
     expect(exported.toString()).not.toContain('이번 학생 전용')
-    expect(JSON.parse(exported.toString()).problemPresets[0].entries).toEqual([
-      { kind: 'template', templateId: expect.any(String) },
-      { kind: 'personal', note: '학생 글에서 근거 한 가지 찾기' },
+    const savedPreset = JSON.parse(exported.toString()).problemPresets[0]
+    expect(savedPreset.headings).toBe(true)
+    expect(savedPreset.entries.filter((entry: { part: string }) => entry.part === 'problems')).toEqual([
+      { part: 'problems', kind: 'text', content: '현재 코멘트에서 다듬은 공통 문구입니다.', heading: '' },
+      { part: 'problems', kind: 'personal', note: '학생 글에서 근거 한 가지 찾기' },
+      { part: 'problems', kind: 'template', templateId: expect.any(String) },
     ])
 
     await page.getByRole('tab', { name: '문구 템플릿' }).focus()
     await page.keyboard.press('ArrowRight')
     await expect(presetsTab).toBeFocused()
-    const panel = page.getByRole('tabpanel', { name: 'Problems 프리셋' })
+    const panel = page.getByRole('tabpanel', { name: '코멘트 프리셋' })
     await panel.getByRole('button', { name: '편집', exact: true }).click()
     await dialog.getByLabel('프리셋 이름').fill('논점 구조 개정')
-    await dialog.getByRole('button', { name: '블록 2 위로' }).click()
+    await presetProblems.getByRole('button', { name: '블록 2 위로' }).click()
     await dialog.getByRole('button', { name: '프리셋 저장', exact: true }).click()
     await expect(panel.getByRole('heading', { name: '논점 구조 개정' })).toBeVisible()
     if (process.env.WORKSPACE_QA_DIR)
-      await panel.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, `preset-manager-${width}.png`) })
+      await panel.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, `comment-preset-manager-${width}.png`) })
     await panel.getByRole('button', { name: '복제' }).click()
     await expect(dialog.getByLabel('프리셋 이름')).toHaveValue('논점 구조 개정 (복사)')
     await dialog.getByRole('button', { name: '프리셋 저장' }).click()
@@ -93,7 +110,9 @@ for (const width of [1280, 2048]) {
     await expect(panel.getByRole('button', { name: '논점 구조 개정 (복사)', exact: true })).toBeVisible()
 
     await compose.click()
-    await problems.getByRole('button', { name: '프리셋 불러오기' }).click()
+    await solution.fill('이번 학생에게만 쓰던 수정 내용')
+    await problems.getByRole('checkbox').uncheck()
+    await page.getByRole('button', { name: '프리셋 불러오기' }).click()
     await expect(dialog.getByLabel('프리셋 선택').locator('option')).toHaveText(['논점 구조 개정'])
     page.once('dialog', prompt => prompt.dismiss())
     await dialog.getByRole('button', { name: '프리셋 적용' }).click()
@@ -102,9 +121,11 @@ for (const width of [1280, 2048]) {
     await dialog.getByRole('button', { name: '프리셋 적용' }).click()
     await expect(bodies.nth(0)).toHaveValue('')
     await expect(problems.getByLabel('출력용 소제목').first()).toHaveValue('')
-    await expect(bodies.nth(1)).toHaveValue('공통 조언 최신판입니다.')
+    await expect(bodies.nth(1)).toHaveValue('현재 코멘트에서 다듬은 공통 문구입니다.')
+    await expect(bodies.nth(2)).toHaveValue('공통 조언 최신판입니다.')
     await expect(problems.getByText('학생 글에서 근거 한 가지 찾기')).toBeVisible()
-    await expect(solution.getByRole('textbox')).toHaveValue('다른 섹션의 기존 답변')
+    for (const [name, content] of writtenSections)
+      await expect(page.getByRole('textbox', { name: name + ' 본문' })).toHaveValue(content)
     await bodies.nth(0).fill('새 학생의 답변')
     await page.getByRole('button', { name: 'Copy All' }).click()
     await expect(page.getByRole('region', { name: 'Comment editor' }).getByRole('status'))
@@ -117,10 +138,20 @@ for (const width of [1280, 2048]) {
     await builder.click()
     await expect(bodies.nth(0)).toHaveValue('새 학생의 답변')
     await expect(problems.getByText('학생 글에서 근거 한 가지 찾기')).toBeVisible()
+    await savePreset.click()
+    await expect(selectors.first()).toHaveValue('personal')
+    await selectors.first().selectOption('text')
+    await expect(presetProblems.getByRole('textbox', { name: '본문', exact: true }).first())
+      .toHaveValue('새 학생의 답변')
+    await dialog.getByRole('button', { name: '닫기', exact: true }).click()
+    await page.getByRole('button', { name: '프리셋 불러오기' }).click()
+    page.once('dialog', prompt => prompt.accept())
+    await dialog.getByRole('button', { name: '프리셋 적용' }).click()
+    await expect(bodies.nth(0)).toHaveValue('')
     await manager.click()
     await page.getByRole('button', { name: '보관', exact: true }).click()
     await compose.click()
-    await problems.getByRole('button', { name: '프리셋 불러오기' }).click()
+    await page.getByRole('button', { name: '프리셋 불러오기' }).click()
     await expect(dialog.getByRole('button', { name: '프리셋 적용' })).toBeDisabled()
     await expect(dialog.getByText(/사용할 수 없는 문구를 교체하거나/)).toBeVisible()
     await expect(page.locator('vite-error-overlay')).toHaveCount(0)

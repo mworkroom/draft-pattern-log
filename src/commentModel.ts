@@ -45,8 +45,17 @@ export interface ProblemPreset {
   archived: boolean
 }
 
+export type PresetText = { kind: 'text'; content: string; heading: string }
+export type CommentPresetEntry = { part: Part } & (ProblemPresetEntry | PresetText)
+export interface CommentPreset extends Omit<ProblemPreset, 'entries'> {
+  entries: CommentPresetEntry[]
+  headings: boolean
+}
+export type Preset = ProblemPreset | CommentPreset
+
+// Preserve the preference IDs and JSON key used by the original Problems presets.
 const problemPresetPrefix = 'problem-preset:'
-export const newProblemPresetId = () => problemPresetPrefix + crypto.randomUUID()
+export const newPresetId = () => problemPresetPrefix + crypto.randomUUID()
 
 export interface Library {
   categories: Category[]
@@ -54,7 +63,7 @@ export interface Library {
   versions: Version[]
   closing: string
   structureDefault?: string
-  problemPresets?: ProblemPreset[]
+  problemPresets?: Preset[]
 }
 export const defaultCategories: Category[] = parts.flatMap((part): Category[] =>
   part === 'problems'
@@ -111,23 +120,36 @@ export interface CommentDraft {
 export function block(part: Part, source: Template | null): Block {
   return { id: crypto.randomUUID(), part, source, content: source?.content ?? '', heading: source?.heading ?? '' }
 }
+export const allowsMultipleBlocks = (part: Part) => part === 'problems' || part === 'solutions'
+
 export function eligible(library: Library, part: Part) {
   return library.templates
     .filter((t) => !t.archived && library.categories.some((c) => c.id === t.category && c.part === part))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.uses - a.uses || a.title.localeCompare(b.title))
 }
-export function applyProblemPreset(draft: CommentDraft, library: Library, preset: ProblemPreset): CommentDraft | null {
-  const templates = eligible(library, 'problems')
+
+export function presetEntries(preset: Preset): CommentPresetEntry[] {
+  return 'headings' in preset ? preset.entries : preset.entries.map(entry => ({ ...entry, part: 'problems' }))
+}
+
+export function findPresetTemplate(library: Library, part: Part, templateId: string) {
+  return eligible(library, part).find(t => t.id === templateId)
+}
+
+export function applyPreset(draft: CommentDraft, library: Library, preset: Preset): CommentDraft | null {
   const blocks: Block[] = []
-  for (const entry of preset.entries) {
+  for (const entry of presetEntries(preset)) {
     if (entry.kind === 'personal') {
-      blocks.push({ ...block('problems', null), personalNote: entry.note })
+      blocks.push({ ...block(entry.part, null), personalNote: entry.note })
+    } else if (entry.kind === 'text') {
+      blocks.push({ ...block(entry.part, null), content: entry.content, heading: entry.heading })
     } else {
-      const template = templates.find(t => t.id === entry.templateId)
+      const template = findPresetTemplate(library, entry.part, entry.templateId)
       if (!template) return null
-      blocks.push(block('problems', template))
+      blocks.push(block(entry.part, template))
     }
   }
+  if ('headings' in preset) return { blocks, headings: preset.headings, pendingDefaults: [] }
   return { ...draft, blocks: [...draft.blocks.filter(b => b.part !== 'problems'), ...blocks] }
 }
 export const configurableParts = ['structure', 'closing'] as const
@@ -230,18 +252,35 @@ export function libraryFile(library: Library) {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const nonempty = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
-export function isProblemPreset(value: unknown): value is ProblemPreset {
-  return isObj(value) &&
+export function isPreset(value: unknown): value is Preset {
+  if (!(isObj(value) &&
     typeof value.id === 'string' && value.id.startsWith(problemPresetPrefix) &&
     value.id.length > problemPresetPrefix.length && value.id.length <= 256 &&
     nonempty(value.title) && typeof value.archived === 'boolean' &&
-    Object.keys(value).length === 4 &&
-    Array.isArray(value.entries) && value.entries.length > 0 && value.entries.every(entry =>
-      isObj(entry) && Object.keys(entry).length === 2 && (
-        (entry.kind === 'template' && nonempty(entry.templateId)) ||
-        (entry.kind === 'personal' && typeof entry.note === 'string')
-      ),
+    Array.isArray(value.entries) && value.entries.length > 0)) return false
+
+  const wholeComment = 'headings' in value
+  if (Object.keys(value).length !== (wholeComment ? 5 : 4) ||
+      (wholeComment && typeof value.headings !== 'boolean')) return false
+
+  const singles = new Set<Part>()
+  return value.entries.every(entry => {
+    if (!isObj(entry)) return false
+    if (wholeComment) {
+      const part = entry.part as Part
+      if (!parts.includes(part) || singles.has(part)) return false
+      if (!allowsMultipleBlocks(part)) singles.add(part)
+    }
+    const fieldCount = wholeComment ? 3 : 2
+    if (entry.kind === 'text') {
+      return wholeComment && Object.keys(entry).length === fieldCount + 1 &&
+        typeof entry.content === 'string' && typeof entry.heading === 'string'
+    }
+    return Object.keys(entry).length === fieldCount && (
+      (entry.kind === 'template' && nonempty(entry.templateId)) ||
+      (entry.kind === 'personal' && typeof entry.note === 'string')
     )
+  })
 }
 
 function isTemplate(v: unknown): v is Template {
@@ -268,7 +307,7 @@ export function parseLibrary(raw: unknown): Library {
     !Array.isArray(raw.templates) ||
     !Array.isArray(raw.versions) ||
     (raw.problemPresets !== undefined &&
-      (!Array.isArray(raw.problemPresets) || !raw.problemPresets.every(isProblemPreset))) ||
+      (!Array.isArray(raw.problemPresets) || !raw.problemPresets.every(isPreset))) ||
     typeof raw.closing !== 'string' ||
     !raw.categories.every(
       (c) => isObj(c) && nonempty(c.id) && nonempty(c.name) && parts.includes(c.part as Part),

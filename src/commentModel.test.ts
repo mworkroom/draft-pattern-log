@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyPreset,
   blankTemplate,
   block,
   categoryGroups,
@@ -8,10 +9,11 @@ import {
   libraryDiff,
   libraryFile,
   newComment,
-  newProblemPresetId,
+  newPresetId,
   parseLibrary,
   wordClipboard,
   type Library,
+  type CommentPreset,
   type ProblemPreset,
 } from './commentModel'
 
@@ -69,7 +71,7 @@ describe('comment workspace', () => {
   it('restores saved preset entries and rejects student body text in preset backups', () => {
     const template = example('Reusable', 'ai-patterns')
     const preset: ProblemPreset = {
-      id: newProblemPresetId(),
+      id: newPresetId(),
       title: 'Outline',
       archived: false,
       entries: [{ kind: 'template', templateId: template.id }, { kind: 'personal', note: 'Add an example' }],
@@ -84,6 +86,46 @@ describe('comment workspace', () => {
     expect(libraryDiff(restored, legacy)).toMatchObject({ added: [], conflicts: [] })
     backup.problemPresets[0].entries[1].content = 'Student draft'
     expect(() => parseLibrary(backup)).toThrow()
+  })
+  it('round-trips all comment sections and keeps the scope of earlier Problems presets', () => {
+    const structure = example('Default', 'structure')
+    const library = { ...empty, templates: [structure], structureDefault: structure.id }
+    const draft = newComment(library)
+    const personal = { kind: 'personal', note: 'Add a student example' } as const
+    const whole: CommentPreset = {
+      id: newPresetId(),
+      title: 'Full comment',
+      headings: true,
+      archived: false,
+      entries: [
+        { part: 'praise', kind: 'text', content: 'Saved opening', heading: '' },
+        { part: 'problems', ...personal },
+      ],
+    }
+    const legacy: ProblemPreset = {
+      id: newPresetId(),
+      title: 'Problems only',
+      archived: false,
+      entries: [personal],
+    }
+    const json = JSON.parse(libraryFile({ ...library, problemPresets: [whole, legacy] }))
+    const restored = parseLibrary(json).problemPresets!
+    expect(restored).toEqual([whole, legacy])
+    const applied = applyPreset(draft, library, restored[0])!
+    expect(applied).toMatchObject({
+      headings: true,
+      pendingDefaults: [],
+      blocks: [
+        { part: 'praise', content: 'Saved opening' },
+        { part: 'problems', content: '', heading: '', personalNote: personal.note },
+      ],
+    })
+    expect(applyPreset(draft, library, restored[1])).toMatchObject({
+      headings: false,
+      blocks: [draft.blocks[0], { part: 'problems', personalNote: personal.note }],
+    })
+    json.problemPresets[0].entries.push(whole.entries[0])
+    expect(() => parseLibrary(json)).toThrow()
   })
   it('keeps the numbered outline and escapes pasted content with both heading options', () => {
     const outline = { ...block('structure', null), content: '\tOverview\n1. One\n2. Two' }
