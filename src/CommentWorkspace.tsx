@@ -8,9 +8,11 @@ import {
   configurableParts,
   defaultId,
   defaultChange,
+  isProblemPreset,
   parseLibrary,
   type Category,
   type Library,
+  type ProblemPreset,
   type Template,
   type Version,
 } from './commentModel'
@@ -18,6 +20,7 @@ import { supabase } from './supabase'
 
 export type TemplateEdit = { value: Template; original: Template | null; onSaved?: (saved: Template) => void }
 export interface LibraryActions {
+  busy: boolean
   error: string
   edit: (request: TemplateEdit) => void
   run: (work: () => Promise<void>) => Promise<void>
@@ -63,6 +66,7 @@ export default function CommentWorkspace({
           templates,
           closing: prefs.find((p) => p.id === 'closing')?.template ?? '',
           structureDefault: prefs.find(p => p.id === 'structure')?.template ?? '',
+          problemPresets: prefs.filter(isProblemPreset),
           versions: [],
         })
         setError('')
@@ -113,12 +117,14 @@ export default function CommentWorkspace({
           next.closing = (c.after as { template?: string } | null)?.template ?? ''
         if (c.table === 'sop_preferences' && c.id === 'structure')
           next.structureDefault = (c.after as {template?:string} | null)?.template ?? ''
-        const replace = <T extends Category | Template | Version>(rows: T[]): T[] => {
+        const replace = <T extends Category | Template | Version | ProblemPreset>(rows: T[]): T[] => {
           const others = rows.filter((row) => row.id !== c.id)
           return c.after ? [...others, c.after as T] : others
         }
         if (c.table === 'sop_categories') next.categories = replace(next.categories)
         if (c.table === 'sop_templates') next.templates = replace(next.templates)
+        if (c.table === 'sop_preferences' && (isProblemPreset(c.after) || isProblemPreset(c.before)))
+          next.problemPresets = replace(next.problemPresets ?? [])
       }
       return next
     })
@@ -139,6 +145,7 @@ export default function CommentWorkspace({
     return saved
   }
   const actions: LibraryActions = {
+    busy,
     error,
     run,
     commit,

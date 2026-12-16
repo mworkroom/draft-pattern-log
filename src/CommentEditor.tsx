@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Star } from 'lucide-react'
 import AppDialog from './AppDialog'
+import { ProblemPresetForm, ProblemPresetPicker } from './ProblemPresets'
 import {
+  applyProblemPreset,
   blankTemplate,
   block,
   copyComment,
@@ -35,7 +37,8 @@ function initialDraft(account: string, lib: Library): CommentDraft {
           typeof b.id === 'string' &&
           parts.includes(b.part) &&
           typeof b.content === 'string' &&
-          typeof b.heading === 'string',
+          typeof b.heading === 'string' &&
+          (b.personalNote === undefined || typeof b.personalNote === 'string'),
       )
     )
       return fillPendingDefaults({
@@ -67,6 +70,8 @@ export default function CommentEditor({
   const [drag, setDrag] = useState('')
   const [notice, setNotice] = useState('')
   const [problemCategory, setProblemCategory] = useState<string | undefined>()
+  const [presetDialog, setPresetDialog] = useState<'save' | 'load' | null>(null)
+  const problemBlocks = draft.blocks.filter(b => b.part === 'problems')
   useEffect(() => {
     setDraft(prev => fillPendingDefaults(prev, library))
   }, [library])
@@ -95,7 +100,7 @@ export default function CommentEditor({
     const old = draft.blocks.find((b) => b.id === picker.id)
     if (old && changed(old) && !window.confirm('수정한 블록을 교체할까요?')) return
     const fresh = block(picker.part, source)
-    if (old) patch(old.id, { ...fresh, id: old.id })
+    if (old) patch(old.id, { ...fresh, id: old.id, personalNote: undefined })
     else setDraft((prev) => ({
       ...prev, blocks: [...prev.blocks, fresh],
       pendingDefaults: prev.pendingDefaults?.filter(p => p !== fresh.part),
@@ -149,14 +154,18 @@ export default function CommentEditor({
             <div className="ws-heading">
               <h3>{partNames[part]}</h3>
               {part === 'problems' && (
-                <label className="ws-check">
-                  <input
-                    type="checkbox"
-                    checked={draft.headings}
-                    onChange={(e) => setDraft({ ...draft, headings: e.target.checked })}
-                  />
-                  문제 소제목 표시
-                </label>
+                <div className="ws-tools">
+                  <label className="ws-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.headings}
+                      onChange={(e) => setDraft({ ...draft, headings: e.target.checked })}
+                    />
+                    문제 소제목 표시
+                  </label>
+                  <button onClick={() => setPresetDialog('load')}>프리셋 불러오기</button>
+                  <button disabled={!items.length} onClick={() => setPresetDialog('save')}>프리셋으로 저장</button>
+                </div>
               )}
             </div>
             {items.map((b, index) => {
@@ -173,7 +182,7 @@ export default function CommentEditor({
                   }}
                 >
                   <div className="ws-block-head">
-                    <strong>{b.source?.title || '직접 작성'}</strong>
+                    <strong>{b.source?.title || (b.personalNote === undefined ? '직접 작성' : '학생별 작성')}</strong>
                     <div className="ws-tools">
                       {multiple && (
                         <>
@@ -208,6 +217,7 @@ export default function CommentEditor({
                       </button>
                     </div>
                   </div>
+                  {b.personalNote && <p className="ws-muted ws-pre">{b.personalNote}</p>}
                   {part === 'problems' && draft.headings && (
                     <label>
                       출력용 소제목
@@ -274,7 +284,7 @@ export default function CommentEditor({
                             content: b.content,
                             heading: b.heading,
                           },
-                          onSaved: (saved) => patch(b.id, { source: saved }),
+                          onSaved: (saved) => patch(b.id, { source: saved, personalNote: undefined }),
                         })
                       }
                     >
@@ -306,6 +316,20 @@ export default function CommentEditor({
           </section>
         )
       })}
+      {presetDialog === 'save' && (
+        <ProblemPresetForm library={library} actions={actions} draftBlocks={problemBlocks}
+          onClose={() => setPresetDialog(null)} onSaved={preset => setNotice(`‘${preset.title}’ 프리셋을 저장했습니다.`)} />
+      )}
+      {presetDialog === 'load' && (
+        <ProblemPresetPicker library={library} hasProblems={problemBlocks.length > 0}
+          onClose={() => setPresetDialog(null)} onApply={preset => {
+            const next = applyProblemPreset(draft, library, preset)
+            if (!next) return
+            setDraft(next)
+            setPresetDialog(null)
+            setNotice(`‘${preset.title}’ 프리셋을 불러왔습니다.`)
+          }} />
+      )}
       {picker && (
         <Picker
           library={library}

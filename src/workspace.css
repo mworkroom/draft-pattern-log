@@ -40,6 +40,17 @@ button:disabled { opacity:.55; cursor:default; }
 .ws-category-group + .ws-category-group { border-top:1px solid #c7d4e4; margin-top:3px; padding-top:10px; }
 .ws-pre,.ws-cards span { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; }
 .ws-detail>.ws-pre { padding:16px 0 24px; }
+.ws-manager-tabs { display:flex; flex-wrap:wrap; gap:8px; border-bottom:1px solid #d8e3ef; padding-bottom:10px; margin-bottom:14px; }
+.ws-manager-tabs button[aria-selected=true] { background:#e9f2ff; color:#1456ac; border-color:#a9c6eb; }
+.ws-preset-library { grid-template-columns:minmax(210px,1fr) minmax(0,2fr); }
+.ws-preset-library h3 { overflow-wrap:anywhere; }
+.ws-preset-outline { list-style:decimal; padding-left:1.6rem; overflow-wrap:anywhere; font-size:15px; }
+.ws-preset-outline li + li { margin-top:8px; }
+.ws-preset-outline p,.ws-preset-row p { margin:4px 0; }
+.ws-preset-rows { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+.ws-preset-row { display:grid; gap:8px; min-width:0; border:1px solid #d8e3ef; border-radius:8px; padding:12px; }
+.ws-preset-row .ws-block-head { margin-bottom:0; }
+.ws-preset-row textarea { resize:vertical; }
 .ws-picker { display:grid; gap:12px; }
 .ws-picker label { display:grid; gap:5px; font-size:14px; font-weight:550; }
 .ws-picker select { width:100%; padding:8px 10px; font-size:15px; background:white; border:1px solid #cad8ea; border-radius:6px; }

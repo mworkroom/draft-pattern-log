@@ -8,9 +8,11 @@ import {
   libraryDiff,
   libraryFile,
   newComment,
+  newProblemPresetId,
   parseLibrary,
   wordClipboard,
   type Library,
+  type ProblemPreset,
 } from './commentModel'
 
 const empty: Library = { categories: defaultCategories, templates: [], versions: [], closing: '' }
@@ -63,6 +65,25 @@ describe('comment workspace', () => {
     expect(newComment(parsed).blocks.map(b => b.source?.id)).toEqual([t.id])
     expect(libraryDiff(current,legacy).conflicts).toEqual([])
     expect(libraryDiff(legacy,parsed).added).toMatchObject([{table:'sop_preferences',id:'structure'}])
+  })
+  it('restores saved preset entries and rejects student body text in preset backups', () => {
+    const template = example('Reusable', 'ai-patterns')
+    const preset: ProblemPreset = {
+      id: newProblemPresetId(),
+      title: 'Outline',
+      archived: false,
+      entries: [{ kind: 'template', templateId: template.id }, { kind: 'personal', note: 'Add an example' }],
+    }
+    const legacy = { ...empty, templates: [template] }
+    const backup = JSON.parse(libraryFile({ ...legacy, problemPresets: [preset] }))
+    const restored = parseLibrary(backup)
+    expect(restored.problemPresets).toEqual([preset])
+    expect(libraryDiff(legacy, restored).added).toEqual([
+      { table: 'sop_preferences', id: preset.id, before: null, after: preset },
+    ])
+    expect(libraryDiff(restored, legacy)).toMatchObject({ added: [], conflicts: [] })
+    backup.problemPresets[0].entries[1].content = 'Student draft'
+    expect(() => parseLibrary(backup)).toThrow()
   })
   it('keeps the numbered outline and escapes pasted content with both heading options', () => {
     const outline = { ...block('structure', null), content: '\tOverview\n1. One\n2. Two' }

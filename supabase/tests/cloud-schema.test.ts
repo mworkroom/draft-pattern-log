@@ -44,6 +44,15 @@ it('enforces snapshot ownership, immutable history, CAS and idempotent retries i
     await apply([create('sop_categories',structureCategory), create('sop_templates',structure), create('sop_preferences',preference)])
     const defaultExport = await db.query("select public.sop_export_library($1)->>'structureDefault' as selected",[account])
     expect(defaultExport.rows).toEqual([{selected:structure.id}])
+    const preset = {
+      id: 'problem-preset:qa',
+      title: 'QA preset',
+      archived: false,
+      entries: [{ kind: 'template', templateId: template.id }, { kind: 'personal', note: 'Add one example' }],
+    }
+    await apply([create('sop_preferences', preset)])
+    const presetExport = await db.query("select public.sop_export_library($1)->'problemPresets' as presets", [account])
+    expect(presetExport.rows).toEqual([{ presets: [preset] }])
     await apply([{table:'sop_preferences',id:'structure',before:preference,after:null},{table:'sop_templates',id:structure.id,before:structure,after:null}])
     await expect(apply([{...edits[0],before:cat,after:null}])).rejects.toThrow(/foreign key/)
     const saved = await db.query('select * from public.draft_pattern_save_backup($1, null, $2)', [payload, first])

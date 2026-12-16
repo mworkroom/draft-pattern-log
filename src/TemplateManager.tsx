@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import AppDialog from './AppDialog'
+import { ProblemPresetManager } from './ProblemPresets'
 import {
   blankTemplate,
   categoryGroups,
@@ -77,6 +78,7 @@ export function TemplateForm({
   )
 }
 export default function TemplateManager({ library, actions }: { library: Library; actions: LibraryActions }) {
+  const [tab, setTab] = useState<'templates' | 'presets'>('templates')
   const [category, selectCategory] = useState(''),
     [query, setQuery] = useState(''),
     [archived, setArchived] = useState(false)
@@ -125,7 +127,7 @@ export default function TemplateManager({ library, actions }: { library: Library
             JSON 내보내기
           </button>
           <button onClick={() => file.current?.click()}>JSON 가져오기</button>
-          <button
+          {tab === 'templates' && <button
             className="ws-primary"
             onClick={() =>
               actions.edit({
@@ -140,8 +142,24 @@ export default function TemplateManager({ library, actions }: { library: Library
             }
           >
             새 템플릿
-          </button>
+          </button>}
         </div>
+      </div>
+      <div className="ws-manager-tabs" role="tablist" aria-label="Template Manager"
+        onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const nextTab = event.key === 'Home' || (event.key !== 'End' && tab === 'presets')
+            ? 'templates' : 'presets'
+          setTab(nextTab)
+          event.currentTarget.querySelector<HTMLButtonElement>('#ws-tab-' + nextTab)?.focus()
+        }}>
+        {(['templates', 'presets'] as const).map(key => (
+          <button key={key} id={'ws-tab-' + key} role="tab" aria-selected={tab === key}
+            aria-controls={'ws-panel-' + key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>
+            {key === 'templates' ? '문구 템플릿' : 'Problems 프리셋'}
+          </button>
+        ))}
       </div>
       <input
         ref={file}
@@ -161,6 +179,10 @@ export default function TemplateManager({ library, actions }: { library: Library
         }}
       />
       {notice && <p role="status">{notice}</p>}
+      <div role="tabpanel" id="ws-panel-presets" aria-labelledby="ws-tab-presets" hidden={tab !== 'presets'}>
+        {tab === 'presets' && <ProblemPresetManager library={library} actions={actions} />}
+      </div>
+      <div role="tabpanel" id="ws-panel-templates" aria-labelledby="ws-tab-templates" hidden={tab !== 'templates'}>
       <div className="ws-library">
         <aside>
           <h3>카테고리</h3>
@@ -373,6 +395,7 @@ export default function TemplateManager({ library, actions }: { library: Library
           </form>
         </AppDialog>
       )}
+      </div>
       {incoming && diff && (
         <AppDialog title="라이브러리 가져오기" error={actions.error} onClose={() => setIncoming(null)}>
           <p>

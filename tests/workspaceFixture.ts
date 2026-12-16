@@ -80,6 +80,7 @@ export const test = base.extend<{
             versions: values('sop_versions'),
             closing: table('sop_preferences').get('closing')?.template ?? '',
             structureDefault: table('sop_preferences').get('structure')?.template ?? '',
+            problemPresets: values('sop_preferences').filter(value => value.id.startsWith('problem-preset:')),
           },
         })
         return

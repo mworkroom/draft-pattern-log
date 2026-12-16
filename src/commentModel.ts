@@ -34,12 +34,27 @@ export interface Version {
   savedAt: string
   snapshot: Template
 }
+export type ProblemPresetEntry =
+  | { kind: 'template'; templateId: string }
+  | { kind: 'personal'; note: string }
+
+export interface ProblemPreset {
+  id: string
+  title: string
+  entries: ProblemPresetEntry[]
+  archived: boolean
+}
+
+const problemPresetPrefix = 'problem-preset:'
+export const newProblemPresetId = () => problemPresetPrefix + crypto.randomUUID()
+
 export interface Library {
   categories: Category[]
   templates: Template[]
   versions: Version[]
   closing: string
   structureDefault?: string
+  problemPresets?: ProblemPreset[]
 }
 export const defaultCategories: Category[] = parts.flatMap((part): Category[] =>
   part === 'problems'
@@ -86,6 +101,7 @@ export interface Block {
   source: Template | null
   content: string
   heading: string
+  personalNote?: string
 }
 export interface CommentDraft {
   blocks: Block[]
@@ -99,6 +115,20 @@ export function eligible(library: Library, part: Part) {
   return library.templates
     .filter((t) => !t.archived && library.categories.some((c) => c.id === t.category && c.part === part))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.uses - a.uses || a.title.localeCompare(b.title))
+}
+export function applyProblemPreset(draft: CommentDraft, library: Library, preset: ProblemPreset): CommentDraft | null {
+  const templates = eligible(library, 'problems')
+  const blocks: Block[] = []
+  for (const entry of preset.entries) {
+    if (entry.kind === 'personal') {
+      blocks.push({ ...block('problems', null), personalNote: entry.note })
+    } else {
+      const template = templates.find(t => t.id === entry.templateId)
+      if (!template) return null
+      blocks.push(block('problems', template))
+    }
+  }
+  return { ...draft, blocks: [...draft.blocks.filter(b => b.part !== 'problems'), ...blocks] }
 }
 export const configurableParts = ['structure', 'closing'] as const
 export function defaultId(lib: Library, part: Part) {
@@ -200,6 +230,20 @@ export function libraryFile(library: Library) {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const nonempty = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
+export function isProblemPreset(value: unknown): value is ProblemPreset {
+  return isObj(value) &&
+    typeof value.id === 'string' && value.id.startsWith(problemPresetPrefix) &&
+    value.id.length > problemPresetPrefix.length && value.id.length <= 256 &&
+    nonempty(value.title) && typeof value.archived === 'boolean' &&
+    Object.keys(value).length === 4 &&
+    Array.isArray(value.entries) && value.entries.length > 0 && value.entries.every(entry =>
+      isObj(entry) && Object.keys(entry).length === 2 && (
+        (entry.kind === 'template' && nonempty(entry.templateId)) ||
+        (entry.kind === 'personal' && typeof entry.note === 'string')
+      ),
+    )
+}
+
 function isTemplate(v: unknown): v is Template {
   return (
     isObj(v) &&
@@ -223,6 +267,8 @@ export function parseLibrary(raw: unknown): Library {
     !Array.isArray(raw.categories) ||
     !Array.isArray(raw.templates) ||
     !Array.isArray(raw.versions) ||
+    (raw.problemPresets !== undefined &&
+      (!Array.isArray(raw.problemPresets) || !raw.problemPresets.every(isProblemPreset))) ||
     typeof raw.closing !== 'string' ||
     !raw.categories.every(
       (c) => isObj(c) && nonempty(c.id) && nonempty(c.name) && parts.includes(c.part as Part),
@@ -244,7 +290,7 @@ export function parseLibrary(raw: unknown): Library {
     (raw.structureDefault && !eligible(lib,'structure').some(t => t.id === raw.structureDefault))
   )) throw new Error('SOP Structure 기본 템플릿을 확인해 주세요.')
   if (
-    [lib.categories, lib.templates, lib.versions].some(
+    [lib.categories, lib.templates, lib.versions, lib.problemPresets ?? []].some(
       (rows) => new Set(rows.map((r) => r.id)).size !== rows.length,
     ) ||
     lib.templates.some((t) => !lib.categories.some((c) => c.id === t.category)) ||
@@ -262,9 +308,10 @@ export function libraryDiff(current: Library, incoming: Library) {
     ['categories', 'sop_categories'],
     ['templates', 'sop_templates'],
     ['versions', 'sop_versions'],
+    ['problemPresets', 'sop_preferences'],
   ] as const) {
-    for (const item of incoming[key]) {
-      const old = current[key].find((row) => row.id === item.id)
+    for (const item of incoming[key] ?? []) {
+      const old = current[key]?.find((row) => row.id === item.id)
       if (!old) added.push(change(table, null, item))
       else if (!equalItems(old, item)) conflicts.push(change(table, old, item))
       else identical++
