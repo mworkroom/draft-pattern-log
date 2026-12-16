@@ -102,8 +102,21 @@ showFilters ? <div className="filters-panel">
   return <section className="dashboard-panel" aria-label="Dashboard">
     <div className="dashboard-scroll dashboard-workspace">
       <section className="dashboard-view overview-view" hidden={view !== 'overview'} aria-label="Review Overview">
-        <div className="dashboard-intro"><div><h2>Review Statistics</h2></div><div className="view-tools"><button type="button" className="text-button explorer-form-link" onClick={onGoToInput}>Go to input ↓</button>{filterButton}</div></div>
-        {view === 'overview' ? filterPanel : null}
+        <ReviewTable records={filtered} title="Recent Reviews" overview selectedId={selectedId} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete}
+          headerActions={<div className="view-tools"><button type="button" className="text-button explorer-form-link" onClick={onGoToInput}>Go to input ↓</button>{filterButton}</div>}
+          filterPanel={view === 'overview' ? filterPanel : null}
+          toolbar={<>
+            <div className="recent-compact-filter"><SelectFilter label="Application Type" value={filters.level} onChange={value => updateFilter('level', value)} options={applicationTypeOptions}/></div>
+            <SelectFilter label="Problem Type" allLabel="All types" value={filters.type} wide={filters.type === 'type4'} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))}/>
+            <div className="recent-compact-filter"><SelectFilter label="MBTI" allLabel="All groups" value={filters.mbti} onChange={value => updateFilter('mbti', value)} options={[...MBTI_OPTIONS.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]}/></div>
+          </>}/>
+      </section>
+      <div className="dashboard-view explorer-view" hidden={view !== 'explorer'}>
+        <PatternExplorer records={records} selectedId={selectedId} onSelect={onSelect} onGoToInput={onGoToInput} onEdit={onEdit} onDelete={onDelete}/>
+      </div>
+      <section className="dashboard-view statistics-view" hidden={view !== 'statistics'} aria-label="Statistics">
+        <div className="dashboard-intro"><h2>Review Statistics</h2>{filterButton}</div>
+        {view === 'statistics' ? filterPanel : null}
       <div className="kpi-grid">
         <Kpi icon={<FileText size={18}/>} label="Total Reviews" value={String(filtered.length)} foot="in selected range" tone="tone-blue" />
         <Kpi icon={<BookOpenCheck size={18}/>} label="Korean Reviews" value={String(korean.length)} foot={filtered.length ? Math.round(korean.length / filtered.length * 100) + '% of total' : 'No data'} tone="tone-red" />
@@ -114,18 +127,6 @@ showFilters ? <div className="filters-panel">
       </div>
 
         {topIssues.length ? <div className="issue-strip"><div><strong>Frequent Rework</strong><small>Most common rework in selected reviews</small></div><div className="issue-tags">{topIssues.map(issue => <span key={issue.key}>{REWORK_LABELS[issue.key]} <b>{issue.count}</b></span>)}</div></div> : null}
-        <ReviewTable records={filtered} title="Recent Reviews" overview selectedId={selectedId} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} toolbar={<>
-          <div className="recent-compact-filter"><SelectFilter label="Application Type" value={filters.level} onChange={value => updateFilter('level', value)} options={applicationTypeOptions}/></div>
-          <SelectFilter label="Problem Type" allLabel="All types" value={filters.type} wide={filters.type === 'type4'} onChange={value => updateFilter('type', value)} options={TYPE_KEYS.map(value => ({ value, label: TYPE_LABELS[value] }))}/>
-          <div className="recent-compact-filter"><SelectFilter label="MBTI" allLabel="All groups" value={filters.mbti} onChange={value => updateFilter('mbti', value)} options={[...MBTI_OPTIONS.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]}/></div>
-        </>}/>
-      </section>
-      <div className="dashboard-view explorer-view" hidden={view !== 'explorer'}>
-        <PatternExplorer records={records} selectedId={selectedId} onSelect={onSelect} onGoToInput={onGoToInput} onEdit={onEdit} onDelete={onDelete}/>
-      </div>
-      <section className="dashboard-view statistics-view" hidden={view !== 'statistics'} aria-label="Statistics">
-        <div className="dashboard-intro"><div><h2>Review Analysis</h2></div>{filterButton}</div>
-        {view === 'statistics' ? filterPanel : null}
       <div className="analysis-head"><p>{filtered.length} {filtered.length === 1 ? 'review' : 'reviews'} in current filters</p><div className="language-key"><span><i className="key-blue"/>Korean</span><span><i className="key-purple"/>English</span></div></div>
       <div className="tab-row" role="tablist" aria-label="Analysis">
         <button role="tab" aria-selected={tab === 'structure'} className={tab === 'structure' ? 'active' : ''} onClick={() => setTab('structure')}>Structure details</button>

@@ -56,7 +56,7 @@ for (const width of [1280, 2048]) {
     await expect(page.getByRole('button', { name: 'Save Review', exact: true })).toBeInViewport()
     if (process.env.NARRATIVE_QA_DIR) await page.screenshot({ path: `${process.env.NARRATIVE_QA_DIR}/narrative-subtypes-${width}.png` })
     await page.getByRole('button', { name: 'Save Review', exact: true }).click()
-    await expect(page.locator('.ws-notice')).toHaveText('Review saved.')
+    await expect(page.locator('.form-footer').getByRole('status')).toHaveText('Review saved.')
     await page.evaluate(() => {
       const key = 'qa:sop-reviews'
       const backup = JSON.parse(localStorage.getItem(key)!)
@@ -135,7 +135,7 @@ for (const width of [1280, 2048]) {
     await expect(narrative).toHaveCount(0)
     await expect(genre.getByRole('checkbox', { checked: true })).toHaveCount(2)
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
-    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+    await expect(page.locator('.form-footer').getByRole('status')).toHaveText('Review updated.')
     await page.reload()
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     const current = saved.find((record: { studentName: string }) => record.studentName === 'New Argument Review')

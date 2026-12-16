@@ -74,7 +74,7 @@ for (const width of [1280, 2048]) {
     await roundControl.getByRole('button', { name: '2', exact: true }).click()
     await expect(type4.locator('input')).toBeChecked()
     await page.getByRole('button', { name: 'Update Review', exact: true }).click()
-    await expect(page.locator('.ws-notice')).toHaveText('Review updated.')
+    await expect(page.locator('.form-footer').getByRole('status')).toHaveText('Review updated.')
     await expect(total).toHaveText('0')
     await roundFilter.selectOption('2')
     await expect(total).toHaveText('2')

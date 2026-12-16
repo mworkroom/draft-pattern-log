@@ -11,17 +11,20 @@ interface Props {
   onEdit: (record: ReviewRecordV1) => void
   onDelete: (record: ReviewRecordV1) => void
   toolbar?: ReactNode
+  headerActions?: ReactNode
+  filterPanel?: ReactNode
   overview?: boolean
 }
 
-export default function ReviewTable({ records, title, selectedId, onSelect, onEdit, onDelete, toolbar, overview = false }: Props) {
+export default function ReviewTable({ records, title, selectedId, onSelect, onEdit, onDelete, toolbar, headerActions, filterPanel, overview = false }: Props) {
   const [search, setSearch] = useState('')
   const rows = useMemo(() => sortRecent(records).filter(record =>
     record.studentName.toLocaleLowerCase().includes(search.toLocaleLowerCase()) ||
     record.field.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
   ), [records, search])
   return <section className="record-table-section" aria-label={title}>
-    <div className="recent-head"><div><h3>{title}</h3><p>{records.length} {records.length === 1 ? 'review' : 'reviews'} in current filters</p></div></div>
+    <div className="recent-head"><div><h3>{title}</h3><p>{records.length} {records.length === 1 ? 'review' : 'reviews'} in current filters</p></div>{headerActions}</div>
+    {filterPanel}
     <div className={overview ? 'recent-toolbar' : 'matching-toolbar'}>{toolbar}
       <label className="table-search"><Search size={17}/><input aria-label={overview ? 'Search recent reviews' : 'Search matching reviews'} placeholder="Name or field" value={search} onChange={event => setSearch(event.target.value)} /></label>
     </div>

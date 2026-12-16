@@ -14,6 +14,7 @@ interface Props {
   onCancelEdit: () => void
   editing: ReviewRecordV1 | null
   error: string
+  saveNotice: string
   viewing: ReviewRecordV1 | null
   onCloseView: () => void
   onEditViewed: () => void
@@ -31,7 +32,7 @@ function Segmented<T extends string | number>({ options, value, onChange, label 
   </div>
 }
 
-export default function ReviewForm({ draft, onChange, onSave, onCancelEdit, editing, error, viewing, onCloseView, onEditViewed }: Props) {
+export default function ReviewForm({ draft, onChange, onSave, onCancelEdit, editing, error, saveNotice, viewing, onCloseView, onEditViewed }: Props) {
   const nameRef = useRef<HTMLInputElement>(null)
   const hasLegacyField = draft.field !== '' && !FIELD_OPTIONS.some(option => option === draft.field)
   const update = <K extends keyof ReviewDraft>(key: K, value: ReviewDraft[K]) => onChange({ ...draft, [key]: value })
@@ -186,12 +187,16 @@ export default function ReviewForm({ draft, onChange, onSave, onCancelEdit, edit
       </fieldset>
     </div>
     <div className="form-footer">
+      <span className="sr-only" role="status">{saveNotice}</span>
       {!viewing && error ? <div className="form-error" role="alert">{error}</div> : null}
       <div className="footer-summary">
         <div className="summary-box blue"><span>Structure</span><strong>{structureTotal(draft.structure)} <small>/ 16</small></strong></div>
         <div className="summary-box red"><span>Rework</span><strong>{draft.rework.length} <small>/ {REWORK_KEYS.length}</small></strong></div>
         <div className="summary-box violet"><span>Problem Types</span><strong title={selectedTypes}>{selectedTypes}</strong></div>
-        <button className="primary-button" type="button" onClick={viewing ? onEditViewed : onSave}>{viewing ? 'Edit Review' : editing ? 'Update Review' : 'Save Review'}</button>
+        <button className="primary-button" type="button" onClick={viewing ? onEditViewed : onSave}>
+          {viewing ? 'Edit Review' : editing ? 'Update Review' : 'Save Review'}
+          {saveNotice && <span className="review-save-notice" aria-hidden="true">{saveNotice}</span>}
+        </button>
       </div>
     </div>
   </section>

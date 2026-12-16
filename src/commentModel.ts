@@ -34,9 +34,11 @@ export interface Version {
   savedAt: string
   snapshot: Template
 }
+export type PresetText = { kind: 'text'; content: string; heading: string }
 export type ProblemPresetEntry =
   | { kind: 'template'; templateId: string }
   | { kind: 'personal'; note: string }
+  | PresetText
 
 export interface ProblemPreset {
   id: string
@@ -45,8 +47,7 @@ export interface ProblemPreset {
   archived: boolean
 }
 
-export type PresetText = { kind: 'text'; content: string; heading: string }
-export type CommentPresetEntry = { part: Part } & (ProblemPresetEntry | PresetText)
+export type CommentPresetEntry = { part: Part } & ProblemPresetEntry
 export interface CommentPreset extends Omit<ProblemPreset, 'entries'> {
   entries: CommentPresetEntry[]
   headings: boolean
@@ -111,11 +112,13 @@ export interface Block {
   content: string
   heading: string
   personalNote?: string
+  presetLink?: boolean
 }
 export interface CommentDraft {
   blocks: Block[]
   headings: boolean
   pendingDefaults?: Part[]
+  loadedPreset?: Preset
 }
 export function block(part: Part, source: Template | null): Block {
   return { id: crypto.randomUUID(), part, source, content: source?.content ?? '', heading: source?.heading ?? '' }
@@ -146,11 +149,11 @@ export function applyPreset(draft: CommentDraft, library: Library, preset: Prese
     } else {
       const template = findPresetTemplate(library, entry.part, entry.templateId)
       if (!template) return null
-      blocks.push(block(entry.part, template))
+      blocks.push({ ...block(entry.part, template), presetLink: true })
     }
   }
-  if ('headings' in preset) return { blocks, headings: preset.headings, pendingDefaults: [] }
-  return { ...draft, blocks: [...draft.blocks.filter(b => b.part !== 'problems'), ...blocks] }
+  if ('headings' in preset) return { blocks, headings: preset.headings, pendingDefaults: [], loadedPreset: preset }
+  return { ...draft, blocks: [...draft.blocks.filter(b => b.part !== 'problems'), ...blocks], loadedPreset: preset }
 }
 export const configurableParts = ['structure', 'closing'] as const
 export function defaultId(lib: Library, part: Part) {
@@ -273,7 +276,7 @@ export function isPreset(value: unknown): value is Preset {
     }
     const fieldCount = wholeComment ? 3 : 2
     if (entry.kind === 'text') {
-      return wholeComment && Object.keys(entry).length === fieldCount + 1 &&
+      return Object.keys(entry).length === fieldCount + 1 &&
         typeof entry.content === 'string' && typeof entry.heading === 'string'
     }
     return Object.keys(entry).length === fieldCount && (

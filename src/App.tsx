@@ -103,6 +103,7 @@ function Workspace({ session }: { session: Session }) {
   const pristine = useRef(JSON.stringify(draft))
   const [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
+    [saveNotice, setSaveNotice] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, retry] = useState(0)
   const lock = useRef(false)
@@ -137,6 +138,7 @@ function Workspace({ session }: { session: Session }) {
     pristine.current = JSON.stringify(value)
     pending.current = null
     setError('')
+    setSaveNotice('')
   }
   async function run(work: () => Promise<void>) {
     if (lock.current) return
@@ -144,6 +146,7 @@ function Workspace({ session }: { session: Session }) {
     setBusy(true)
     setError('')
     setNotice('')
+    setSaveNotice('')
     try {
       await work()
     } catch (e) {
@@ -166,6 +169,7 @@ function Workspace({ session }: { session: Session }) {
   function save() {
     const invalid = validateDraft(draft)
     if (invalid) {
+      setSaveNotice('')
       setError(invalid)
       return
     }
@@ -189,7 +193,7 @@ function Workspace({ session }: { session: Session }) {
       setRecords((prev) => [record, ...prev.filter((r) => r.id !== record.id)])
       reset(blankDraft(draft.reviewDate))
       setEditing(null)
-      setNotice(editing ? 'Review updated.' : 'Review saved.')
+      setSaveNotice(editing ? 'Review updated.' : 'Review saved.')
     })
   }
   function remove(r: ReviewRecordV1) {
@@ -301,6 +305,7 @@ function Workspace({ session }: { session: Session }) {
             onChange={(v) => {
               setDraft(v)
               setError('')
+              setSaveNotice('')
             }}
             onSave={save}
             onCancelEdit={() => {
@@ -309,6 +314,7 @@ function Workspace({ session }: { session: Session }) {
             }}
             editing={editing}
             error={error}
+            saveNotice={saveNotice}
           />
           <Suspense fallback={<p>통계 불러오는 중</p>}>
             <Dashboard
@@ -316,6 +322,7 @@ function Workspace({ session }: { session: Session }) {
               view={view}
               selectedId={viewing?.id ?? editing?.id ?? null}
               onSelect={(r) => {
+                setSaveNotice('')
                 setViewing(r)
                 focusReviewForm('review-details-heading')
               }}

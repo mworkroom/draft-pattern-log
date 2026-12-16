@@ -43,7 +43,7 @@ for (const width of [1280, 2048]) {
       await section.getByRole('textbox', { name: name + ' 본문' }).fill(content)
     }
     const solution = page.getByRole('textbox', { name: 'Solutions 본문' })
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await problems.getByRole('button', { name: '블록 추가' }).click()
       await dialog.locator('.ws-card-select').filter({ hasText: '공통 문구' }).click()
     }
@@ -61,6 +61,7 @@ for (const width of [1280, 2048]) {
     await expect(selectors.first()).toHaveValue('text')
     await selectors.nth(1).selectOption('personal')
     await selectors.nth(2).selectOption({ label: '공통 문구' })
+    await selectors.nth(3).selectOption({ label: '공통 문구' })
     await dialog.getByLabel('작성 메모 (선택)').fill('학생 글에서 근거 한 가지 찾기')
     const save = dialog.getByRole('button', { name: '프리셋 저장', exact: true })
     await save.scrollIntoViewIfNeeded()
@@ -87,14 +88,20 @@ for (const width of [1280, 2048]) {
       { part: 'problems', kind: 'text', content: '현재 코멘트에서 다듬은 공통 문구입니다.', heading: '' },
       { part: 'problems', kind: 'personal', note: '학생 글에서 근거 한 가지 찾기' },
       { part: 'problems', kind: 'template', templateId: expect.any(String) },
+      { part: 'problems', kind: 'template', templateId: expect.any(String) },
     ])
 
     await page.getByRole('tab', { name: '문구 템플릿' }).focus()
     await page.keyboard.press('ArrowRight')
     await expect(presetsTab).toBeFocused()
     const panel = page.getByRole('tabpanel', { name: '코멘트 프리셋' })
+    await expect(panel.getByText('공통 조언 최신판입니다.', { exact: true })).toHaveCount(2)
     await panel.getByRole('button', { name: '편집', exact: true }).click()
     await dialog.getByLabel('프리셋 이름').fill('논점 구조 개정')
+    const linkedRow = presetProblems.locator('.ws-preset-row').nth(2)
+    await expect(linkedRow.getByRole('textbox', { name: '본문', exact: true })).toHaveValue('공통 조언 최신판입니다.')
+    await linkedRow.getByRole('textbox', { name: '본문', exact: true }).fill('프리셋에만 적용되는 조언입니다.')
+    await expect(linkedRow.getByLabel('저장할 내용')).toHaveValue('text')
     await presetProblems.getByRole('button', { name: '블록 2 위로' }).click()
     await dialog.getByRole('button', { name: '프리셋 저장', exact: true }).click()
     await expect(panel.getByRole('heading', { name: '논점 구조 개정' })).toBeVisible()
@@ -110,6 +117,8 @@ for (const width of [1280, 2048]) {
     await expect(panel.getByRole('button', { name: '논점 구조 개정 (복사)', exact: true })).toBeVisible()
 
     await compose.click()
+    const updatePreset = page.getByRole('button', { name: '프리셋 변경사항 저장' })
+    await expect(updatePreset).toBeDisabled()
     await solution.fill('이번 학생에게만 쓰던 수정 내용')
     await problems.getByRole('checkbox').uncheck()
     await page.getByRole('button', { name: '프리셋 불러오기' }).click()
@@ -122,7 +131,8 @@ for (const width of [1280, 2048]) {
     await expect(bodies.nth(0)).toHaveValue('')
     await expect(problems.getByLabel('출력용 소제목').first()).toHaveValue('')
     await expect(bodies.nth(1)).toHaveValue('현재 코멘트에서 다듬은 공통 문구입니다.')
-    await expect(bodies.nth(2)).toHaveValue('공통 조언 최신판입니다.')
+    await expect(bodies.nth(2)).toHaveValue('프리셋에만 적용되는 조언입니다.')
+    await expect(bodies.nth(3)).toHaveValue('공통 조언 최신판입니다.')
     await expect(problems.getByText('학생 글에서 근거 한 가지 찾기')).toBeVisible()
     for (const [name, content] of writtenSections)
       await expect(page.getByRole('textbox', { name: name + ' 본문' })).toHaveValue(content)
@@ -144,10 +154,28 @@ for (const width of [1280, 2048]) {
     await expect(presetProblems.getByRole('textbox', { name: '본문', exact: true }).first())
       .toHaveValue('새 학생의 답변')
     await dialog.getByRole('button', { name: '닫기', exact: true }).click()
+
+    await bodies.nth(1).fill('작성 화면에서 저장한 수정 문구입니다.')
+    const solutions = page.getByRole('region', { name: 'Solutions', exact: true })
+    await solutions.getByRole('button', { name: '블록 추가' }).click()
+    await dialog.getByRole('button', { name: '직접 작성' }).click()
+    await solution.nth(1).fill('작성 화면에서 추가한 해결책입니다.')
+    await updatePreset.scrollIntoViewIfNeeded()
+    await expect(updatePreset).toBeInViewport()
+    await updatePreset.click()
+    await expect(dialog.getByLabel('프리셋 이름')).toHaveValue('논점 구조 개정')
+    await expect(selectors.first()).toHaveValue('personal')
+    await expect(selectors.nth(3).locator('option:checked')).toHaveText('공통 문구')
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    await expect(bodies.nth(0)).toHaveValue('새 학생의 답변')
     await page.getByRole('button', { name: '프리셋 불러오기' }).click()
+    await expect(dialog.getByLabel('프리셋 선택').locator('option')).toHaveText(['논점 구조 개정'])
     page.once('dialog', prompt => prompt.accept())
     await dialog.getByRole('button', { name: '프리셋 적용' }).click()
     await expect(bodies.nth(0)).toHaveValue('')
+    await expect(bodies.nth(1)).toHaveValue('작성 화면에서 저장한 수정 문구입니다.')
+    await expect(solution.nth(1)).toHaveValue('작성 화면에서 추가한 해결책입니다.')
     await manager.click()
     await page.getByRole('button', { name: '보관', exact: true }).click()
     await compose.click()

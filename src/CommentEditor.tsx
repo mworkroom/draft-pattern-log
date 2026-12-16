@@ -12,6 +12,7 @@ import {
   fillPendingDefaults,
   defaultId,
   eligible,
+  isPreset,
   newComment,
   parts,
   partNames,
@@ -39,11 +40,13 @@ function initialDraft(account: string, lib: Library): CommentDraft {
           parts.includes(b.part) &&
           typeof b.content === 'string' &&
           typeof b.heading === 'string' &&
+          (b.presetLink === undefined || typeof b.presetLink === 'boolean') &&
           (b.personalNote === undefined || typeof b.personalNote === 'string'),
       )
     )
       return fillPendingDefaults({
         ...value,
+        loadedPreset: isPreset(value.loadedPreset) ? value.loadedPreset : undefined,
         pendingDefaults: Array.isArray(value.pendingDefaults)
           ? value.pendingDefaults.filter((p: Part) => parts.includes(p))
           : value.blocks.length ? [] : [...parts],
@@ -71,7 +74,10 @@ export default function CommentEditor({
   const [drag, setDrag] = useState('')
   const [notice, setNotice] = useState('')
   const [problemCategory, setProblemCategory] = useState<string | undefined>()
-  const [presetDialog, setPresetDialog] = useState<'save' | 'load' | null>(null)
+  const [presetDialog, setPresetDialog] = useState<'save' | 'update' | 'load' | null>(null)
+  const loadedPreset = draft.loadedPreset
+  const currentPreset = library.problemPresets?.find(preset => preset.id === loadedPreset?.id)
+  const canUpdatePreset = !!currentPreset && !currentPreset.archived && equalItems(currentPreset, loadedPreset)
   useEffect(() => {
     setDraft(prev => fillPendingDefaults(prev, library))
   }, [library])
@@ -100,7 +106,7 @@ export default function CommentEditor({
     const old = draft.blocks.find((b) => b.id === picker.id)
     if (old && changed(old) && !window.confirm('수정한 블록을 교체할까요?')) return
     const fresh = block(picker.part, source)
-    if (old) patch(old.id, { ...fresh, id: old.id, personalNote: undefined })
+    if (old) patch(old.id, { ...fresh, id: old.id, personalNote: undefined, presetLink: undefined })
     else setDraft((prev) => ({
       ...prev, blocks: [...prev.blocks, fresh],
       pendingDefaults: prev.pendingDefaults?.filter(p => p !== fresh.part),
@@ -125,6 +131,10 @@ export default function CommentEditor({
         <div className="ws-tools">
           <button onClick={() => setPresetDialog('load')}>프리셋 불러오기</button>
           <button disabled={!draft.blocks.length} onClick={() => setPresetDialog('save')}>프리셋으로 저장</button>
+          {loadedPreset && (
+            <button disabled={!canUpdatePreset || !draft.blocks.some(b => 'headings' in loadedPreset || b.part === 'problems')}
+              onClick={() => setPresetDialog('update')}>프리셋 변경사항 저장</button>
+          )}
           <button
             onClick={() => {
               if (
@@ -143,6 +153,12 @@ export default function CommentEditor({
           </button>
         </div>
       </div>
+      {loadedPreset && (
+        <p className="ws-muted ws-pre">
+          현재 프리셋 <strong>{loadedPreset.title}</strong>
+          {!canUpdatePreset && ' · 저장된 프리셋이 변경되었습니다. 다시 불러오면 업데이트할 수 있어요.'}
+        </p>
+      )}
       {notice && (
         <div role="status" className="ws-status">
           {notice}
@@ -246,6 +262,8 @@ export default function CommentEditor({
                             patch(b.id, {
                               ...block(part, pool[Math.floor(Math.random() * pool.length)]),
                               id: b.id,
+                              personalNote: undefined,
+                              presetLink: undefined,
                             })
                         }}
                       >
@@ -282,7 +300,7 @@ export default function CommentEditor({
                             content: b.content,
                             heading: b.heading,
                           },
-                          onSaved: (saved) => patch(b.id, { source: saved, personalNote: undefined }),
+                          onSaved: (saved) => patch(b.id, { source: saved, personalNote: undefined, presetLink: undefined }),
                         })
                       }
                     >
@@ -314,9 +332,13 @@ export default function CommentEditor({
           </section>
         )
       })}
-      {presetDialog === 'save' && (
+      {(presetDialog === 'save' || presetDialog === 'update') && (
         <CommentPresetForm library={library} actions={actions} draft={draft}
-          onClose={() => setPresetDialog(null)} onSaved={preset => setNotice(`‘${preset.title}’ 프리셋을 저장했습니다.`)} />
+          original={presetDialog === 'update' ? loadedPreset : null}
+          onClose={() => setPresetDialog(null)} onSaved={(preset, savedDraft) => {
+            if (savedDraft) setDraft(savedDraft)
+            setNotice(`‘${preset.title}’ 프리셋을 저장했습니다.`)
+          }} />
       )}
       {presetDialog === 'load' && (
         <CommentPresetPicker library={library} draft={draft}

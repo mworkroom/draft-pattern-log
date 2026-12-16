@@ -75,6 +75,12 @@ button:disabled { opacity:.55; cursor:default; }
 .ws-login { align-self:center; margin:auto; width:min(460px,92vw); display:grid; gap:14px; padding:32px; }
 .ws-login-icon { color:#165ab1; }.ws-login p,.transfer p { line-height:1.6; }
 .ws-notice,.ws-status,.ws-error { padding:7px 24px; color:#174c84; font-size:14px; }
+.primary-button:has(.review-save-notice) { padding-block:5px; line-height:1.2; }
+.review-save-notice { display:block; font-size:14px; font-weight:500; }
+@media (1100px < width <= 1450px) {
+  .primary-button:has(.review-save-notice) { padding-block:9px; line-height:inherit; }
+  .review-save-notice { display:inline; margin-inline-start:12px; }
+}
 .ws-error,.ws-page [role=alert],.ws-form [role=alert] { color:#a33223; background:#fff0ed; }
 .transfer pre { max-height:300px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; }
 .transfer p,.transfer details,.transfer select { margin:10px 0; }

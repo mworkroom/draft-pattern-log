@@ -407,15 +407,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dashboard-view { height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .dashboard-view[hidden] { display: none; }
 .overview-view { display: flex; flex-direction: column; }
-.overview-view > .dashboard-intro, .overview-view > .filters-panel, .overview-view > .kpi-grid, .overview-view > .issue-strip { flex-shrink: 0; }
 .view-tools { display: flex; align-items: center; gap: 10px; }
-.overview-view .kpi-card { min-height: 105px; padding: 10px; position: relative; }
-.overview-view .kpi-icon { position: absolute; right: 8px; top: 10px; height: 18px; }
-.overview-view .kpi-label { padding-right: 20px; }
-.overview-view .kpi-card strong { margin: 4px 0; }
-.overview-view .issue-strip { margin: 10px 0 0; }
+.statistics-view .kpi-card { min-height: 105px; padding: 10px; position: relative; }
+.statistics-view .kpi-icon { position: absolute; right: 8px; top: 10px; height: 18px; }
+.statistics-view .kpi-label { padding-right: 20px; }
+.statistics-view .kpi-card strong { margin: 4px 0; }
+.statistics-view .issue-strip { margin: 10px 0 0; }
 .record-table-section { display: flex; flex-direction: column; min-height: 240px; min-width: 0; flex: 1; }
 .record-table-section .recent-head { flex-shrink: 0; margin: 14px 0 8px; }
+.overview-view .recent-head { border-top: 0; margin-top: 0; padding-top: 0; }
+.overview-view .filters-panel { flex-shrink: 0; }
 .record-table-section .recent-toolbar, .record-table-section .matching-toolbar { flex-shrink: 0; }
 .record-table-section .recent-toolbar { gap: 8px 12px; }
 .record-table-section .recent-toolbar > .filter-select { flex: 2 1 250px; }
@@ -462,7 +463,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .explorer-view .record-table-section { min-height: 300px; }
 .explorer-view .record-table-scroll { max-height: 420px; }
 .matching-toolbar { display: flex; }
-.statistics-view .analysis-head { margin: 0 0 12px; }
+.statistics-view .analysis-head { margin: 14px 0 12px; }
 .statistics-view .analysis-head > p { font-size: 14px; color: #60718e; margin: 0; }
 @media (min-width: 651px) {
   .filter-grid > .wide-filter, .explorer-controls > .wide-filter { grid-column: span 2; }

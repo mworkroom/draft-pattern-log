@@ -3,12 +3,14 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import AppDialog from './AppDialog'
 import {
   allowsMultipleBlocks,
+  applyPreset,
   eligible,
   findPresetTemplate,
   newPresetId,
   partNames,
   parts,
   presetEntries,
+  type Block,
   type CommentDraft,
   type CommentPresetEntry,
   type Library,
@@ -20,7 +22,7 @@ import {
 import type { LibraryActions } from './CommentWorkspace'
 import { change } from './workspaceData'
 
-type FormRow = { id: string; entry: CommentPresetEntry; text?: PresetText }
+type FormRow = { id: string; entry: CommentPresetEntry; text?: PresetText; draftBlock?: Block }
 const formRow = (entry: CommentPresetEntry): FormRow => ({ id: crypto.randomUUID(), entry })
 const personal = (part: Part, note = ''): CommentPresetEntry => ({ part, kind: 'personal', note })
 const blockText = (content = '', heading = ''): PresetText => ({ kind: 'text', content, heading })
@@ -34,18 +36,21 @@ export function CommentPresetForm({
   initial?: Preset | null
   draft?: CommentDraft
   onClose: () => void
-  onSaved: (preset: Preset) => void
+  onSaved: (preset: Preset, savedDraft?: CommentDraft) => void
 }) {
   const wholeComment = !initial || 'headings' in initial
   const [title, setTitle] = useState(initial?.title ?? '')
-  const [headings, setHeadings] = useState(initial && 'headings' in initial ? initial.headings : draft?.headings ?? false)
+  const [headings, setHeadings] = useState(draft?.headings ?? (initial && 'headings' in initial ? initial.headings : false))
   const [rows, setRows] = useState(() => {
-    if (initial) return presetEntries(initial).map(formRow)
-    return (draft?.blocks ?? []).map(b => {
+    if (!draft) return initial ? presetEntries(initial).map(formRow) : []
+    return draft.blocks.filter(b => wholeComment || b.part === 'problems').map(b => {
       const text = blockText(b.content, b.heading)
-      return b.personalNote === undefined
-        ? formRow({ part: b.part, ...text })
-        : { ...formRow(personal(b.part, b.personalNote)), text }
+      const entry: CommentPresetEntry = b.personalNote !== undefined ? personal(b.part, b.personalNote)
+        : b.presetLink && b.source?.content === b.content && b.source.heading === b.heading &&
+          findPresetTemplate(library, b.part, b.source.id)
+          ? { part: b.part, kind: 'template', templateId: b.source.id }
+          : { part: b.part, ...text }
+      return { ...formRow(entry), text, draftBlock: b }
     })
   })
   const canSave = !!title.trim() && rows.length > 0 && rows.every(({ entry }) =>
@@ -84,14 +89,23 @@ export function CommentPresetForm({
         const entries = rows.map(({ entry }) => entry.kind === 'personal' ? personal(entry.part, entry.note.trim()) : entry)
         const preset: Preset = wholeComment
           ? { ...meta, headings, entries }
-          : { ...meta, entries: entries.flatMap<ProblemPresetEntry>(entry => {
-            if (entry.kind === 'template') return [{ kind: 'template', templateId: entry.templateId }]
-            if (entry.kind === 'personal') return [{ kind: 'personal', note: entry.note }]
-            return []
-          }) }
+          : { ...meta, entries: entries.map<ProblemPresetEntry>(({ part, ...entry }) => entry) }
+        const savedDraft = draft ? applyPreset(draft, library, preset) : undefined
+        if (savedDraft) {
+          savedDraft.pendingDefaults = draft?.pendingDefaults?.filter(part => !savedDraft.blocks.some(b => b.part === part))
+          const offset = savedDraft.blocks.length - rows.length
+          savedDraft.blocks = savedDraft.blocks.map((b, index) => {
+            const previous = rows[index - offset]?.draftBlock
+            if (!previous) return b
+            if (b.personalNote !== undefined) return {
+              ...b, id: previous.id, content: previous.content, heading: previous.heading,
+            }
+            return { ...b, id: previous.id, source: b.presetLink ? b.source : previous.source }
+          })
+        }
         void actions.run(async () => {
           await actions.commit([change('sop_preferences', original, preset)])
-          onSaved(preset)
+          onSaved(preset, savedDraft ?? undefined)
           onClose()
         })
       }}>
@@ -119,6 +133,7 @@ export function CommentPresetForm({
                 {group.map((row, index) => {
                   const { id, entry } = row
                   const linked = entry.kind === 'template' ? templates.find(t => t.id === entry.templateId) : undefined
+                  const editableText = entry.kind === 'text' ? entry : linked && blockText(linked.content, linked.heading)
                   return (
                     <li key={id} className="ws-preset-row">
                       <div className="ws-block-head">
@@ -142,7 +157,7 @@ export function CommentPresetForm({
                           else if (value === 'text') updateRow(id, { part, ...(row.text ?? blockText(linked?.content, linked?.heading)) })
                           else updateRow(id, { part, kind: 'template', templateId: value.slice('template:'.length) })
                         }}>
-                          {wholeComment && <option value="text">문구 그대로 저장</option>}
+                          <option value="text">문구 그대로 저장</option>
                           <option value="personal">학생별 작성</option>
                           {entry.kind === 'template' && !linked &&
                             <option value={'template:' + entry.templateId} disabled>사용할 수 없는 템플릿</option>}
@@ -153,15 +168,18 @@ export function CommentPresetForm({
                           )}
                         </select>
                       </label>
-                      {entry.kind === 'text' && <>
-                        {part === 'problems' && headings && (
+                      {editableText && <>
+                        {part === 'problems' && (headings || !wholeComment) && (
                           <label>출력용 소제목
-                            <input value={entry.heading} onChange={event => updateRow(id, { ...entry, heading: event.target.value })} />
+                            <input value={editableText.heading} onChange={event =>
+                              updateRow(id, { ...editableText, part, heading: event.target.value })} />
                           </label>
                         )}
                         <label>본문
-                          <textarea rows={2} value={entry.content} onChange={event => updateRow(id, { ...entry, content: event.target.value })} />
+                          <textarea rows={2} value={editableText.content} onChange={event =>
+                            updateRow(id, { ...editableText, part, content: event.target.value })} />
                         </label>
+                        {linked && <p className="ws-muted">본문을 편집하면 이 프리셋의 문구로 저장됩니다.</p>}
                       </>}
                       {entry.kind === 'personal' && (
                         <label>작성 메모 (선택)
@@ -175,9 +193,9 @@ export function CommentPresetForm({
                 })}
               </ol>
               {(multiple || !group.length) && (
-                <button type="button" onClick={() => setRows(prev => [...prev, formRow(
-                  wholeComment ? { part, ...blockText() } : personal(part),
-                )])}>블록 추가</button>
+                <button type="button" onClick={() => setRows(prev => [...prev, formRow({ part, ...blockText() })])}>
+                  블록 추가
+                </button>
               )}
             </fieldset>
           )
@@ -198,24 +216,33 @@ function PresetOutline({ preset, library }: { preset: Preset; library: Library }
         <section key={part} aria-label={partNames[part]}>
           <h3>{partNames[part]}</h3>
           <ol className="ws-preset-outline">
-            {entries.filter(entry => entry.part === part).map((entry, index) => (
-              <li key={index}>
-                {entry.kind === 'personal' && (
-                  <><strong>학생별 작성</strong>{entry.note && <p className="ws-pre">{entry.note}</p>}</>
-                )}
-                {entry.kind === 'text' && (
-                  <>
-                    {part === 'problems' && 'headings' in preset && preset.headings && entry.heading && <strong>{entry.heading}</strong>}
-                    <div className="ws-pre">{entry.content || '빈 블록'}</div>
-                  </>
-                )}
-                {entry.kind === 'template' && (findPresetTemplate(library, part, entry.templateId)?.title ?? (
-                  <span className="ws-muted">
-                    {library.templates.find(t => t.id === entry.templateId)?.title ?? '삭제된 템플릿'} (사용 불가)
-                  </span>
-                ))}
-              </li>
-            ))}
+            {entries.filter(entry => entry.part === part).map((entry, index) => {
+              const linked = entry.kind === 'template' ? findPresetTemplate(library, part, entry.templateId) : undefined
+              return (
+                <li key={index}>
+                  {entry.kind === 'personal' && (
+                    <><strong>학생별 작성</strong>{entry.note && <p className="ws-pre">{entry.note}</p>}</>
+                  )}
+                  {entry.kind === 'text' && (
+                    <>
+                      {part === 'problems' && 'headings' in preset && preset.headings && entry.heading && <strong>{entry.heading}</strong>}
+                      <div className="ws-pre">{entry.content || '빈 블록'}</div>
+                    </>
+                  )}
+                  {linked && <>
+                    <strong>{linked.title}</strong>
+                    {part === 'problems' && 'headings' in preset && preset.headings && linked.heading &&
+                      <div className="ws-pre">{linked.heading}</div>}
+                    <div className="ws-pre">{linked.content}</div>
+                  </>}
+                  {entry.kind === 'template' && !linked && (
+                    <span className="ws-muted">
+                      {library.templates.find(t => t.id === entry.templateId)?.title ?? '삭제된 템플릿'} (사용 불가)
+                    </span>
+                  )}
+                </li>
+              )
+            })}
           </ol>
         </section>
       ))}
