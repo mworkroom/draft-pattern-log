@@ -48,7 +48,7 @@ export default function App() {
             <BookOpenText size={32} />
           </div>
           <h2>SOP Workspace</h2>
-          <p>리뷰 기록과 코멘트 템플릿을 열려면 로그인해 주세요.</p>
+          <p>로그인해 주세요.</p>
           <button
             className="ws-primary"
             disabled={!ready || !supabase}
