@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, blankDraft, FIELD_OPTIONS, GENRE_MISMATCH_SUBTYPES, REWORK_KEYS, REWORK_LABELS, REVISION_KEYS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES, TYPE_HELP, TYPE_KEYS, TYPE_LABELS, recordToDraft, toRecord, validateDraft, type ReviewRecordV1 } from './model'
-import { EMPTY_FILTERS, filterReviews, medianTime, reworkCounts, reworkMedian, revisionFocusCounts, revisionRebuildPercent, scoreMedian, typeCounts, mbtiDistribution, narrativeSubtypeCounts } from './analytics'
+import { EMPTY_FILTERS, filterReviews, medianTime, reworkCounts, reworkMedian, revisionFocusCounts, revisionRebuildPercent, scoreMedian, typeCounts, mbtiDistribution, narrativeSubtypeCounts, originalTextPreservationStats } from './analytics'
 import { backupJson, exportCsv, parseBackup } from './storage'
 
 function completeDraft() {
@@ -142,6 +142,45 @@ describe('analytics and backup', () => {
     for (const key of Object.keys(draft.structure) as (keyof typeof draft.structure)[]) draft.structure[key] = score
     return toRecord(draft)
   }
+
+  it('defaults only new reviews to partial and keeps missing or null preservation in backups and edited reviews', () => {
+    const current = toRecord(completeDraft())
+    expect(current.originalTextPreservation).toBe('partial')
+    const { originalTextPreservation: _omitted, ...legacy } = current
+    const exportedAt = new Date().toISOString()
+    const restored = parseBackup({ schemaVersion: 1, exportedAt, records: [{ ...legacy, id: 'legacy' }, { ...current, id: 'null', originalTextPreservation: null }, current] }).records
+    expect(restored.map(record => record.originalTextPreservation)).toEqual([null, null, 'partial'])
+    const edited = toRecord({ ...recordToDraft(restored[0]), notes: 'Updated note' }, restored[0])
+    expect(edited.originalTextPreservation).toBeNull()
+    const selected = toRecord({ ...recordToDraft(edited), originalTextPreservation: 'high' }, edited)
+    expect(selected.originalTextPreservation).toBe('high')
+    const records = [...restored, { ...selected, id: 'high' }, { ...current, id: 'minimal', originalTextPreservation: 'minimal' as const }]
+    expect(parseBackup(JSON.parse(backupJson(records))).records).toEqual(records)
+    const [headers, ...rows] = exportCsv(records).slice(1).split('\r\n').map(line => line.split(','))
+    const index = headers.indexOf('"original_text_preservation"')
+    expect(index).toBe(headers.indexOf('"time_spent"') - 1)
+    expect(rows.map(row => row[index])).toEqual(['""', '""', '"partial"', '"high"', '"minimal"'])
+    expect(() => parseBackup({ schemaVersion: 1, exportedAt, records: [{ ...current, originalTextPreservation: 'invalid' }] })).toThrow()
+  })
+
+  it('compares preservation groups by filtered count, structure and ordered time bands with inclusive thresholds', () => {
+    const records: ReviewRecordV1[] = [
+      { ...create('A', 'English', '60m', 1), originalTextPreservation: 'high' },
+      { ...create('B', 'English', '30m', 2), timeSpent: '120m+', originalTextPreservation: 'high' },
+      { ...create('C', 'Korean', '30m', 0), timeSpent: '90m', originalTextPreservation: 'partial' },
+      { ...create('D', 'English', '30m', 1), originalTextPreservation: 'partial' },
+      { ...create('E', 'English', '30m', 2), timeSpent: '120m+', originalTextPreservation: null },
+    ]
+    expect(originalTextPreservationStats(records)).toEqual([
+      { level: 'high', count: 2, medianTime: '60m–120m+', medianStructure: 12, within60Percent: 50, atLeast120Percent: 50 },
+      { level: 'partial', count: 2, medianTime: '30m–90m', medianStructure: 4, within60Percent: 50, atLeast120Percent: 0 },
+      { level: 'minimal', count: 0, medianTime: null, medianStructure: null, within60Percent: null, atLeast120Percent: null },
+    ])
+    const filtered = filterReviews(records, { ...EMPTY_FILTERS, language: 'English' })
+    expect(filtered).toHaveLength(4)
+    expect(originalTextPreservationStats(filtered)[1]).toEqual({ level: 'partial', count: 1, medianTime: '30m', medianStructure: 8, within60Percent: 100, atLeast120Percent: 0 })
+    expect(medianTime(filtered)).toBe('60m–120m+')
+  })
 
   it('computes median score and ordinal time range, respecting combined filters', () => {
     const records = [create('A', 'English', '30m', 0), create('B', 'Korean', '60m', 2)]

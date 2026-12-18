@@ -465,6 +465,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .matching-toolbar { display: flex; }
 .statistics-view .analysis-head { margin: 14px 0 12px; }
 .statistics-view .analysis-head > p { font-size: 14px; color: #60718e; margin: 0; }
+.original-preservation-field { display: grid; gap: 8px; margin-top: 16px; }
+.statistics-view .tab-row { flex-wrap: wrap; }
+.preservation-stats-wrap { overflow-x: auto; }
+.preservation-stats-table { min-width: 530px; }
+.preservation-stats-table th, .preservation-stats-table td { padding: 10px 8px; font-size: 14px; }
+.preservation-stats-table tbody th { background: transparent; }
+.preservation-stats-table th:not(:first-child), .preservation-stats-table td { text-align: center; }
+.preservation-stats-table td { white-space: nowrap; }
 @media (min-width: 651px) {
   .filter-grid > .wide-filter, .explorer-controls > .wide-filter { grid-column: span 2; }
 }

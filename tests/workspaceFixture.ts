@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test'
-import { parseBackup } from '../src/storage'
+import { isDeepStrictEqual } from 'node:util'
 export { expect }
 const user = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -54,12 +54,7 @@ export const test = base.extend<{
       const reviews = await page.evaluate(
         () => JSON.parse(localStorage.getItem('qa:sop-reviews') || '{"records":[]}').records,
       )
-      const normalized = parseBackup({
-        schemaVersion: 1,
-        exportedAt: new Date().toISOString(),
-        records: reviews,
-      }).records
-      tables.set('sop_reviews', new Map(normalized.map((r) => [r.id, r])))
+      tables.set('sop_reviews', new Map(reviews.map((r: { id: string }) => [r.id, r])))
       if (!tables.has('sop_preferences'))
         tables.set(
           'sop_preferences',
@@ -88,6 +83,13 @@ export const test = base.extend<{
       if (path === 'sop_apply_changes') {
         const body = req.postDataJSON(),
           edits = body.changes as { table: string; id: string; before: any; after: any }[]
+        for (const edit of edits.filter((e) => e.table === 'sop_reviews')) {
+          const prior = table(edit.table).get(edit.id) ?? null
+          if (!isDeepStrictEqual(prior, edit.after) && !isDeepStrictEqual(prior, edit.before)) {
+            await route.fulfill({ status: 409, json: { message: 'SOP_CONFLICT' } })
+            return
+          }
+        }
         for (const edit of edits) {
           if (edit.after) table(edit.table).set(edit.id, edit.after)
           else table(edit.table).delete(edit.id)

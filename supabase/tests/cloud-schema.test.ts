@@ -33,6 +33,13 @@ it('enforces snapshot ownership, immutable history, CAS and idempotent retries i
     await apply(edits)
     await expect(apply([create('sop_reviews',{id:'should-roll-back'}),{...edits[1],before:null,after:{...template,title:'outdated writer'}}])).rejects.toThrow('SOP_CONFLICT')
     expect((await db.query('select id from public.sop_reviews')).rows).toHaveLength(0)
+    const legacyReview = { id: 'legacy-review', notes: '' }
+    const newReview = { id: 'new-review', originalTextPreservation: 'partial' }
+    await apply([create('sop_reviews', legacyReview), create('sop_reviews', newReview)])
+    const editedLegacy = { ...legacyReview, notes: 'Updated', originalTextPreservation: null }
+    await expect(apply([{ table: 'sop_reviews', id: legacyReview.id, before: { ...legacyReview, originalTextPreservation: null }, after: editedLegacy }])).rejects.toThrow('SOP_CONFLICT')
+    await apply([{ table: 'sop_reviews', id: legacyReview.id, before: legacyReview, after: editedLegacy }])
+    expect((await db.query('select value from public.sop_reviews order by id')).rows).toEqual([{ value: editedLegacy }, { value: newReview }])
     const version = {id:'qa-version',templateId:template.id,snapshot:template}
     await apply([create('sop_versions',version),{...edits[1],before:template,after:{...template,content:'Revised example'}}])
     const exported = await db.query<{lib:{versions:unknown[];templates:unknown[]}}>('select public.sop_export_library($1) lib',[account])

@@ -24,6 +24,7 @@ export const GENRE_MISMATCH_SUBTYPES = ['researchProposal', 'promptResponse'] as
 export const NARRATIVE_SUBTYPES = ['delayedPointNarrative', 'questionDrivenNarrative', 'claimDrivenArgument'] as const
 export const REVISION_KEYS = ['revision_experience_closing', 'revision_academic_plan', 'revision_conclusion'] as const
 export const REVISION_LEVELS = ['none', 'refine', 'rebuild'] as const
+export const ORIGINAL_TEXT_PRESERVATION_LEVELS = ['high', 'partial', 'minimal'] as const
 export const REVISION_ROUNDS = [1, 2, 3] as const
 export const MBTI_OPTIONS = [
   'INTJ', 'INTP', 'INFJ', 'INFP', 'ISFJ',
@@ -60,6 +61,7 @@ export type GenreMismatchSubtype = typeof GENRE_MISMATCH_SUBTYPES[number]
 export type NarrativeSubtype = typeof NARRATIVE_SUBTYPES[number]
 export type RevisionKey = typeof REVISION_KEYS[number]
 export type RevisionLevel = typeof REVISION_LEVELS[number]
+export type OriginalTextPreservation = typeof ORIGINAL_TEXT_PRESERVATION_LEVELS[number]
 export type RevisionRound = typeof REVISION_ROUNDS[number]
 export type Mbti = typeof MBTI_OPTIONS[number] | ''
 export type TimeOption = typeof TIME_OPTIONS[number]
@@ -99,6 +101,7 @@ export interface ReviewRecordV1 {
   revision_academic_plan: RevisionLevel
   revision_conclusion: RevisionLevel
   revision_experience_closing: RevisionLevel
+  originalTextPreservation: OriginalTextPreservation | null
   timeSpent: TimeOption
   surfaceEnglishQuality: EnglishQuality | null
   notes: string
@@ -209,6 +212,18 @@ export const REVISION_HELP: Record<RevisionKey, Record<RevisionLevel, string>> =
   },
 }
 
+export const ORIGINAL_TEXT_PRESERVATION_LABELS: Record<OriginalTextPreservation, string> = {
+  high: 'High',
+  partial: 'Partial',
+  minimal: 'Minimal',
+}
+
+export const ORIGINAL_TEXT_PRESERVATION_HELP: Record<OriginalTextPreservation, string> = {
+  high: '기존 문장과 논리를 최대한 유지하면서 필요한 부분만 수정',
+  partial: '기존 소재와 논리를 유지하되 문장이나 단락을 상당 부분 재작성',
+  minimal: '기존 원문의 제약을 거의 받지 않고 자유롭게 예문을 작성',
+}
+
 export function localToday(): string {
   const now = new Date()
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
@@ -239,6 +254,7 @@ export function blankDraft(reviewDate = localToday()): ReviewDraft {
     revision_academic_plan: 'none',
     revision_conclusion: 'none',
     revision_experience_closing: 'none',
+    originalTextPreservation: 'partial',
     timeSpent: '60m',
     surfaceEnglishQuality: 'Average',
     notes: '',
@@ -267,6 +283,7 @@ export function validateDraft(draft: ReviewDraft): string | null {
   if (draft.problemTypes.includes('type4') && !draft.narrativeSubtypes.length) return 'Type 4의 하위 유형을 하나 이상 선택해 주세요.'
   if (draft.problemTypes.includes('unclassified') && !draft.unclassifiedNote.trim()) return 'Unclassified의 새 패턴 메모를 입력해 주세요.'
   if (!REVISION_KEYS.every(key => REVISION_LEVELS.includes(draft[key]))) return 'Revision Focus 값을 확인해 주세요.'
+  if (draft.originalTextPreservation !== null && !ORIGINAL_TEXT_PRESERVATION_LEVELS.includes(draft.originalTextPreservation)) return 'Original Text Preservation 값을 확인해 주세요.'
   for (const value of [draft.wordLimit, draft.draftLength]) {
     if (value && (!/^\d+$/.test(value) || Number(value) > 100000)) return 'Word Limit과 Draft Length는 0–100000의 정수로 입력해 주세요.'
   }
@@ -301,6 +318,7 @@ export function toRecord(draft: ReviewDraft, original?: ReviewRecordV1): ReviewR
     revision_academic_plan: draft.revision_academic_plan,
     revision_conclusion: draft.revision_conclusion,
     revision_experience_closing: draft.revision_experience_closing,
+    originalTextPreservation: draft.originalTextPreservation,
     timeSpent: draft.timeSpent,
     surfaceEnglishQuality: draft.draftLanguage === 'English' ? draft.surfaceEnglishQuality : null,
     notes: draft.notes.trim(),

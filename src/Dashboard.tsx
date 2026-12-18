@@ -9,14 +9,14 @@ import {
 import {
   averageStructure, EMPTY_FILTERS, filterReviews, formatMedian, groupLanguage, medianTime,
   reworkCounts, reworkMedian, revisionFocusCounts, revisionRebuildPercent, scoreMedian, sortRecent, type Filters,
-  typeCounts,
+  typeCounts, originalTextPreservationStats,
 } from './analytics'
 import {
   APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, LANGUAGES, REWORK_KEYS, REWORK_LABELS, REVISION_LABELS, REVISION_LEVELS, REVISION_ROUNDS, STRUCTURE_KEYS, STRUCTURE_LABELS, TIERS,
-  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_SUBTYPE_LABEL, TYPE_KEYS, TYPE_LABELS, MBTI_OPTIONS, type ReviewRecordV1,
+  NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_SUBTYPE_LABEL, TYPE_KEYS, TYPE_LABELS, MBTI_OPTIONS, ORIGINAL_TEXT_PRESERVATION_LABELS, type ReviewRecordV1,
 } from './model'
 
-type Tab = 'structure' | 'patterns' | 'comparison'
+type Tab = 'structure' | 'patterns' | 'comparison' | 'preservation'
 export type DashboardView = 'overview' | 'explorer' | 'statistics'
 const applicationTypeOptions = [...APPLICATION_TYPES.map(value => ({ value, label: value })), { value: '__missing', label: 'Not specified' }]
 
@@ -132,7 +132,18 @@ showFilters ? <div className="filters-panel">
         <button role="tab" aria-selected={tab === 'structure'} className={tab === 'structure' ? 'active' : ''} onClick={() => setTab('structure')}>Structure details</button>
         <button role="tab" aria-selected={tab === 'patterns'} className={tab === 'patterns' ? 'active' : ''} onClick={() => setTab('patterns')}>Problem patterns</button>
         <button role="tab" aria-selected={tab === 'comparison'} className={tab === 'comparison' ? 'active' : ''} onClick={() => setTab('comparison')}>Language comparison</button>
+        <button role="tab" aria-selected={tab === 'preservation'} className={tab === 'preservation' ? 'active' : ''} onClick={() => setTab('preservation')}>Original Text Preservation</button>
       </div>
+      {tab === 'preservation' ? <div className="detail-table-wrap preservation-stats-wrap">
+        <table className="detail-table preservation-stats-table" aria-label="Original Text Preservation analysis">
+          <thead><tr><th scope="col">Preservation</th><th scope="col">n</th><th scope="col">Median Time Spent</th><th scope="col">Median Structure Score</th><th scope="col">≤ 60 min (%)</th><th scope="col">≥ 120 min (%)</th></tr></thead>
+          <tbody>{originalTextPreservationStats(filtered).map(row => <tr key={row.level}>
+            <th scope="row">{ORIGINAL_TEXT_PRESERVATION_LABELS[row.level]}</th><td>{row.count}</td>
+            <td>{row.medianTime ?? '—'}</td><td>{row.medianStructure === null ? '—' : formatMedian(row.medianStructure)}</td>
+            <td>{row.within60Percent === null ? '—' : `${row.within60Percent}%`}</td><td>{row.atLeast120Percent === null ? '—' : `${row.atLeast120Percent}%`}</td>
+          </tr>)}</tbody>
+        </table><p className="table-footnote">Recorded preservation levels only · Structure score out of 16 · Time in recorded bands</p>
+      </div> : null}
       {tab === 'comparison' ? <div className="comparison-grid">
         <PairBars title="Structure Score (out of 16)" korean={scoreMedian(korean)} english={scoreMedian(english)} max={16} note={'n=' + korean.length + ' / n=' + english.length} />
         <PairBars title={'Rework Count (out of ' + REWORK_KEYS.length + ')'} korean={reworkMedian(korean)} english={reworkMedian(english)} max={REWORK_KEYS.length} note={'n=' + korean.length + ' / n=' + english.length} />

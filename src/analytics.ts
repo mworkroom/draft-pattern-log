@@ -1,6 +1,6 @@
 import {
   REWORK_KEYS, REVISION_KEYS, REVISION_LEVELS, STRUCTURE_KEYS, TIME_OPTIONS, TYPE_KEYS, MBTI_OPTIONS,
-  REVISION_ROUNDS, NARRATIVE_SUBTYPES, NARRATIVE_LABELS, type NarrativeSubtype, type ReviewRecordV1, type RevisionKey, type StructureKey, type TypeKey,
+  REVISION_ROUNDS, NARRATIVE_SUBTYPES, NARRATIVE_LABELS, ORIGINAL_TEXT_PRESERVATION_LEVELS, type NarrativeSubtype, type ReviewRecordV1, type RevisionKey, type StructureKey, type TypeKey,
 } from './model'
 
 export interface Filters {
@@ -123,6 +123,20 @@ export function groupLanguage(records: ReviewRecordV1[], language: 'English' | '
 
 export function scoreMedian(records: ReviewRecordV1[]): number | null {
   return median(records.map(record => STRUCTURE_KEYS.reduce((sum, key) => sum + record.structure[key], 0)))
+}
+
+export function originalTextPreservationStats(records: ReviewRecordV1[]) {
+  return ORIGINAL_TEXT_PRESERVATION_LEVELS.map(level => {
+    const group = records.filter(record => record.originalTextPreservation === level)
+    const count = group.length
+    return {
+      level, count,
+      medianTime: count ? medianTime(group) : null,
+      medianStructure: scoreMedian(group),
+      within60Percent: count ? Math.round(group.filter(record => TIME_OPTIONS.indexOf(record.timeSpent) <= TIME_OPTIONS.indexOf('60m')).length / count * 100) : null,
+      atLeast120Percent: count ? Math.round(group.filter(record => record.timeSpent === '120m+').length / count * 100) : null,
+    }
+  })
 }
 
 export function reworkMedian(records: ReviewRecordV1[]): number | null {

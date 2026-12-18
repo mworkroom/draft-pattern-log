@@ -69,7 +69,7 @@ for (const width of [1280, 2048]) {
     await expect(page.locator('.form-footer').getByRole('status')).toHaveText('Review updated.')
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     expect(stored.find((record: { id: string }) => record.id === repeat.id).mbti).toBe('')
-    expect(stored.find((record: { studentName: string }) => record.studentName === 'MBTI Legacy').mbti).toBe('')
+    expect(stored.find((record: { studentName: string }) => record.studentName === 'MBTI Legacy')).not.toHaveProperty('mbti')
     await explorer.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(distribution.locator('.card-head span')).toHaveText('8 classified reviews')
     expect(await distribution.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)

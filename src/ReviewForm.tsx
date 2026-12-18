@@ -3,6 +3,7 @@ import { CircleHelp, RotateCcw } from 'lucide-react'
 import {
   AI_USAGE, APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, ENGLISH_QUALITY, FIELD_OPTIONS, GENRE_MISMATCH_HELP, GENRE_MISMATCH_LABELS, GENRE_MISMATCH_SUBTYPES, LANGUAGES, REWORK_KEYS, REWORK_LABELS,
   NARRATIVE_SUBTYPES, NARRATIVE_LABELS, NARRATIVE_HELP, NARRATIVE_SUBTYPE_LABEL, REVISION_HELP, REVISION_KEYS, REVISION_LABELS, REVISION_LEVELS, REVISION_ROUNDS, MBTI_OPTIONS,
+  ORIGINAL_TEXT_PRESERVATION_LEVELS, ORIGINAL_TEXT_PRESERVATION_LABELS, ORIGINAL_TEXT_PRESERVATION_HELP,
   STRUCTURE_KEYS, STRUCTURE_LABELS, TIERS, TIME_OPTIONS, TYPE_HELP, TYPE_KEYS, TYPE_LABELS,
   structureTotal, type NarrativeSubtype, type GenreMismatchSubtype, type ReviewDraft, type ReviewRecordV1, type ReworkKey, type StructureKey, type TypeKey,
 } from './model'
@@ -24,11 +25,12 @@ function SectionHeading({ children, aside }: { children: ReactNode; aside?: Reac
   return <div className="section-heading"><h3>{children}</h3><span>{aside}</span></div>
 }
 
-function Segmented<T extends string | number>({ options, value, onChange, label }: {
+function Segmented<T extends string | number>({ options, value, onChange, label, labels, help }: {
   options: readonly T[]; value: T | null; onChange: (value: T) => void; label: string
+  labels?: Record<T, string>; help?: Record<T, string>
 }) {
   return <div className="segmented" role="group" aria-label={label}>
-    {options.map(option => <button type="button" key={option} className={value === option ? 'selected' : ''} aria-pressed={value === option} onClick={() => onChange(option)}>{option}</button>)}
+    {options.map(option => <button type="button" key={option} className={value === option ? 'selected' : ''} aria-pressed={value === option} title={help?.[option]} aria-description={help?.[option]} onClick={() => onChange(option)}>{labels?.[option] ?? option}</button>)}
   </div>
 }
 
@@ -178,6 +180,11 @@ export default function ReviewForm({ draft, onChange, onSave, onCancelEdit, edit
           </td>)}
         </tr>)}</tbody>
       </table></div>
+
+      <div className="original-preservation-field">
+        <SectionHeading aside={draft.originalTextPreservation === null ? 'Not specified' : undefined}>Original Text Preservation</SectionHeading>
+        <Segmented options={ORIGINAL_TEXT_PRESERVATION_LEVELS} labels={ORIGINAL_TEXT_PRESERVATION_LABELS} help={ORIGINAL_TEXT_PRESERVATION_HELP} value={draft.originalTextPreservation} label="Original Text Preservation" onChange={value => update('originalTextPreservation', value)} />
+      </div>
 
       <div className="form-grid">
         <div className="field-block"><label>Time Spent <span className="required">*</span></label><Segmented options={TIME_OPTIONS} value={draft.timeSpent} label="Time Spent" onChange={value => update('timeSpent', value)} /></div>

@@ -143,7 +143,7 @@ for (const width of [1280, 2048]) {
     expect(current.genreMismatchSubtypes).toEqual(['researchProposal', 'promptResponse'])
     const old = saved.find((record: { id: string }) => record.id === 'legacy-narrative')
     expect(old.problemTypes).toEqual(['type4'])
-    expect(old.narrativeSubtypes).toEqual([])
+    expect(old).not.toHaveProperty('narrativeSubtypes')
     expect(saved.find((record: { id: string }) => record.id === 'legacy-question').narrativeSubtypes).toEqual(['questionDrivenNarrative'])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await expect(page.locator('vite-error-overlay')).toHaveCount(0)

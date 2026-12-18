@@ -1,6 +1,7 @@
 import {
   AI_USAGE, APPLICATION_TYPES, CAREER_STAGE_OPTIONS, SECTOR_OPTIONS, ENGLISH_QUALITY, GENRE_MISMATCH_SUBTYPES, LANGUAGES, REWORK_KEYS, REVISION_KEYS, REVISION_LEVELS,
   STRUCTURE_KEYS, TIERS, TIME_OPTIONS, TYPE_KEYS, TYPE_LABELS, REVISION_ROUNDS, MBTI_OPTIONS, NARRATIVE_SUBTYPES, NARRATIVE_LABELS,
+  ORIGINAL_TEXT_PRESERVATION_LEVELS,
   type BackupV1, type Mbti, type ReviewRecordV1,
 } from './model'
 
@@ -48,6 +49,7 @@ export function isReviewRecord(value: unknown): value is ReviewRecordV1 {
     typeof value.unclassifiedNote === 'string' &&
     (!value.problemTypes.includes('unclassified') || value.unclassifiedNote.trim().length > 0) &&
     REVISION_KEYS.every(key => isOption(value[key], REVISION_LEVELS)) &&
+    isOptionalOption(value.originalTextPreservation, ORIGINAL_TEXT_PRESERVATION_LEVELS) &&
     isOption(value.timeSpent, TIME_OPTIONS) &&
     isOptionalOption(value.surfaceEnglishQuality, ENGLISH_QUALITY) &&
     (value.draftLanguage === 'English' || value.surfaceEnglishQuality === null) &&
@@ -73,12 +75,13 @@ function normalizeRecord(value: unknown): unknown {
     : isOption(legacyBackground, SECTOR_OPTIONS) ? legacyBackground : ''
   const missingGenreSubtypes = !Object.hasOwn(value, 'genreMismatchSubtypes')
   const missingNarrativeSubtypes = !Object.hasOwn(value, 'narrativeSubtypes')
+  const missingOriginalTextPreservation = !Object.hasOwn(value, 'originalTextPreservation')
   const originalRework = value.rework
   const rework = Array.isArray(originalRework)
     ? originalRework.filter(item => typeof item !== 'string' || !RETIRED_REWORK_KEYS.has(item))
     : null
   const removedRework = Array.isArray(originalRework) && rework !== null && rework.length !== originalRework.length
-  if (!missing.length && !missingMbti && !legacyMbti && !missingRevisionRound && !removedRework && !missingCareerStage && !missingSector && !hasBackground && !missingGenreSubtypes && !missingNarrativeSubtypes) return value
+  if (!missing.length && !missingMbti && !legacyMbti && !missingRevisionRound && !removedRework && !missingCareerStage && !missingSector && !hasBackground && !missingGenreSubtypes && !missingNarrativeSubtypes && !missingOriginalTextPreservation) return value
   const { background: _legacyBackground, ...current } = value
   return {
     ...current,
@@ -89,6 +92,7 @@ function normalizeRecord(value: unknown): unknown {
     ...(missingSector ? { sector } : {}),
     ...(missingGenreSubtypes ? { genreMismatchSubtypes: [] } : {}),
     ...(missingNarrativeSubtypes ? { narrativeSubtypes: [] } : {}),
+    ...(missingOriginalTextPreservation ? { originalTextPreservation: null } : {}),
     ...Object.fromEntries(missing.map(key => [key, 'none'])),
   }
 }
@@ -150,7 +154,7 @@ export function exportCsv(records: ReviewRecordV1[]): string {
     'id', 'review_date', 'created_at', 'updated_at', 'student_name', 'revision_round', 'mbti', 'draft_language', 'level', 'field', 'career_stage', 'sector',
     'school_tier', 'word_limit', 'draft_length', 'ai_usage',
     ...STRUCTURE_KEYS, 'structure_total', ...REWORK_KEYS, 'rework_total',
-    ...TYPE_KEYS, ...GENRE_MISMATCH_SUBTYPES, ...NARRATIVE_SUBTYPES, 'unclassified_note', ...REVISION_KEYS, 'time_spent', 'surface_english_quality', 'notes',
+    ...TYPE_KEYS, ...GENRE_MISMATCH_SUBTYPES, ...NARRATIVE_SUBTYPES, 'unclassified_note', ...REVISION_KEYS, 'original_text_preservation', 'time_spent', 'surface_english_quality', 'notes',
     'type4_label', 'type4_subtype_labels',
   ]
   const rows = records.map(record => [
@@ -164,7 +168,7 @@ export function exportCsv(records: ReviewRecordV1[]): string {
     ...TYPE_KEYS.map(key => record.problemTypes.includes(key) ? 1 : 0),
     ...GENRE_MISMATCH_SUBTYPES.map(key => record.genreMismatchSubtypes.includes(key) ? 1 : 0),
     ...NARRATIVE_SUBTYPES.map(key => record.narrativeSubtypes.includes(key) ? 1 : 0),
-    record.unclassifiedNote, ...REVISION_KEYS.map(key => record[key]),
+    record.unclassifiedNote, ...REVISION_KEYS.map(key => record[key]), record.originalTextPreservation,
     record.timeSpent, record.surfaceEnglishQuality, record.notes,
     record.problemTypes.includes('type4') ? TYPE_LABELS.type4 : '',
     record.narrativeSubtypes.map(key => NARRATIVE_LABELS[key]).join(' | '),

@@ -84,7 +84,7 @@ for (const width of [1280, 2048]) {
     await page.reload()
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('qa:sop-reviews')!).records)
     expect(saved.map((record: { studentName: string }) => record.studentName)).toEqual(['정유진', '정유진', '정유진'])
-    expect(saved.map((record: { revisionRound: number }) => record.revisionRound)).toEqual([1, 2, 2])
+    expect(saved.map((record: { revisionRound?: number }) => record.revisionRound)).toEqual([undefined, 2, 2])
     await expect(table.locator('.revision-round-badge')).toHaveText(['2차', '2차', '1차'])
     expect(await table.locator('.revision-round-badge').first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

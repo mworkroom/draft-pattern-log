@@ -7,7 +7,7 @@ import AppDialog from './AppDialog'
 import ReviewTransfer from './ReviewTransfer'
 import { focusReviewForm } from './reviewNavigation'
 import { supabase } from './supabase'
-import { applyChanges, change, equalItems, errorText, readItems } from './workspaceData'
+import { applyChanges, change, equalItems, errorText, readItems, type Item } from './workspaceData'
 import { blankDraft, recordToDraft, toRecord, validateDraft, type ReviewDraft, type ReviewRecordV1 } from './model'
 import { backupJson, downloadText, exportCsv, parseBackup } from './storage'
 import './workspace.css'
@@ -107,18 +107,20 @@ function Workspace({ session }: { session: Session }) {
     [busy, setBusy] = useState(false),
     [reload, retry] = useState(0)
   const lock = useRef(false)
-  const pending = useRef<{ input: string; record: ReviewRecordV1; before: ReviewRecordV1 | null } | null>(null)
+  const pending = useRef<{ input: string; record: ReviewRecordV1; before: Item | null } | null>(null)
+  // Preserve the exact persisted JSON for optimistic concurrency checks.
+  const reviewBaselines = useRef(new WeakMap<ReviewRecordV1, Item>())
+  function setCloudRecords(rows: Item[]) {
+    const valid = parseBackup({ schemaVersion: 1, exportedAt: new Date().toISOString(), records: rows }).records
+    valid.forEach((record, index) => reviewBaselines.current.set(record, rows[index]))
+    setRecords(valid)
+  }
   useEffect(() => {
     let live = true
-    Promise.all([readItems<ReviewRecordV1>(account, 'sop_reviews'), readItems(account, 'sop_preferences')])
+    Promise.all([readItems<Item>(account, 'sop_reviews'), readItems(account, 'sop_preferences')])
       .then(([rows, prefs]) => {
         if (!live) return
-        const valid = parseBackup({
-          schemaVersion: 1,
-          exportedAt: new Date().toISOString(),
-          records: rows,
-        }).records
-        setRecords(valid)
+        setCloudRecords(rows)
         setState(prefs.some((p) => p.id === 'reviews-migrated') ? 'ready' : 'migration')
         setError('')
       })
@@ -178,9 +180,9 @@ function Workspace({ session }: { session: Session }) {
       // A network failure may occur after the database commits. Keep the ID and
       // reconcile the previous attempt if the draft was edited before retrying.
       const attempt = pending.current
-      let before = attempt ? attempt.before : editing
+      let before = attempt ? attempt.before : editing && (reviewBaselines.current.get(editing) ?? editing)
       if (attempt && attempt.input !== input) {
-        const [remote] = await readItems<ReviewRecordV1>(account, 'sop_reviews', {
+        const [remote] = await readItems<Item>(account, 'sop_reviews', {
           column: 'id',
           value: attempt.record.id,
         })
@@ -199,7 +201,7 @@ function Workspace({ session }: { session: Session }) {
   function remove(r: ReviewRecordV1) {
     if (!window.confirm(r.studentName + '의 Review를 삭제할까요?')) return
     void run(async () => {
-      await applyChanges(account, [change('sop_reviews', r, null)])
+      await applyChanges(account, [change('sop_reviews', reviewBaselines.current.get(r) ?? r, null)])
       setRecords((prev) => prev.filter((row) => row.id !== r.id))
       if (viewing?.id === r.id) setViewing(null)
       if (editing?.id === r.id) {
@@ -208,8 +210,8 @@ function Workspace({ session }: { session: Session }) {
       }
     })
   }
-  const transferDone = (rows: ReviewRecordV1[]) => {
-    setRecords(rows)
+  const transferDone = (rows: Item[]) => {
+    setCloudRecords(rows)
     setState('ready')
     setTransfer(false)
     setNotice('리뷰 ' + rows.length + '건 확인 완료')
@@ -339,7 +341,7 @@ function Workspace({ session }: { session: Session }) {
       {state !== 'ready' && (
         <div className="comment-space" hidden={area !== 'tracker'}>
           {state === 'migration' ? (
-            <ReviewTransfer account={account} existing={records} initial onDone={transferDone} />
+            <ReviewTransfer account={account} existing={records} baselines={reviewBaselines.current} initial onDone={transferDone} />
           ) : (
             <div className="ws-page">
               {state === 'loading' ? (
@@ -408,6 +410,7 @@ function Workspace({ session }: { session: Session }) {
           <ReviewTransfer
             account={account}
             existing={records}
+            baselines={reviewBaselines.current}
             initial={false}
             onCancel={() => setTransfer(false)}
             onDone={transferDone}

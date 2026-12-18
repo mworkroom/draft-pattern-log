@@ -53,7 +53,7 @@ test('three views have distinct contents, persistent independent filters, and or
   await expect(explorer.locator('.matching-reviews-table .student-link')).toHaveText(['Mina', 'Mina'])
   await expect(explorer.locator('.frequency-label')).not.toContainText(['%'])
   await page.getByRole('button', { name: 'Statistics', exact: true }).click()
-  await expect(stats.getByRole('tab')).toHaveText(['Structure details', 'Problem patterns', 'Language comparison'])
+  await expect(stats.getByRole('tab')).toHaveText(['Structure details', 'Problem patterns', 'Language comparison', 'Original Text Preservation'])
   await expect(stats.getByRole('tab', { name: 'Structure details' })).toHaveAttribute('aria-selected', 'true')
   await expect(stats.locator('.kpi-card')).toHaveCount(6)
   await expect(stats.locator('.kpi-card').filter({ hasText: 'Total Reviews' }).locator('strong')).toHaveText('1')

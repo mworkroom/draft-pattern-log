@@ -3,21 +3,23 @@ import { backupJson, loadRecords, parseBackup, downloadText, STORAGE_KEY } from 
 import { hasWritePermission, readCurrentBackup, rememberedBackupDirectory } from './fileBackup'
 import { cloudRepository, listCloudHistory, readCloudSnapshot, type SnapshotSummary } from './supabase'
 import type { ReviewRecordV1 } from './model'
-import { applyChanges, change, equalItems, errorText, readItems } from './workspaceData'
+import { applyChanges, change, equalItems, errorText, readItems, type Item } from './workspaceData'
 
 type Sources = Record<string, ReviewRecordV1[]>
 const base = '현재 브라우저'
 export default function ReviewTransfer({
   account,
   existing,
+  baselines,
   initial,
   onDone,
   onCancel,
 }: {
   account: string
   existing: ReviewRecordV1[]
+  baselines: WeakMap<ReviewRecordV1, Item>
   initial: boolean
-  onDone: (records: ReviewRecordV1[]) => void
+  onDone: (records: Item[]) => void
   onCancel?: () => void
 }) {
   const [sources, setSources] = useState<Sources | null>(null)
@@ -255,19 +257,20 @@ export default function ReviewTransfer({
                   downloadText('sop-reviews-before-transfer-' + Date.now() + '.json', recovery, 'application/json')
                   const edits = chosen.flatMap((r) => {
                     const old = existing.find((c) => c.id === r.id) ?? null
-                    return equalItems(old, r) ? [] : [change('sop_reviews', old, r)]
+                    return equalItems(old, r) ? [] : [change('sop_reviews', old && (baselines.get(old) ?? old), r)]
                   })
                   for (const old of existing)
-                    if (!chosen.some((r) => r.id === old.id)) edits.push(change('sop_reviews', old, null))
+                    if (!chosen.some((r) => r.id === old.id)) edits.push(change('sop_reviews', baselines.get(old) ?? old, null))
                   if (initial) edits.push(change('sop_preferences', null, migrationMarker))
                   await applyChanges(account, edits)
-                  const check = await readItems<ReviewRecordV1>(account, 'sop_reviews')
+                  const check = await readItems<Item>(account, 'sop_reviews')
+                  const normalized = parseBackup({ schemaVersion: 1, exportedAt: new Date().toISOString(), records: check }).records
                   if (
-                    check.length !== chosen.length ||
+                    normalized.length !== chosen.length ||
                     !chosen.every((r) =>
                       equalItems(
                         r,
-                        check.find((c) => c.id === r.id),
+                        normalized.find((c) => c.id === r.id),
                       ),
                     )
                   )
